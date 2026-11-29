@@ -774,11 +774,11 @@
 
     <div class="pos-nav pos-nav-top">
       <button class="pos-nav-btn on" id="nav-btn-customer"   onclick="setNav('customer')">營運台</button>
-      <button class="pos-nav-btn"    id="nav-btn-roster"     onclick="setNav('roster')">名冊</button>
-      <button class="pos-nav-btn admin-only" id="nav-btn-stats"       onclick="setNav('stats')">統計</button>
-      <button class="pos-nav-btn admin-only" id="nav-btn-activity"    onclick="setNav('activity')">活動</button>
-      <button class="pos-nav-btn admin-only" id="nav-btn-settlement"  onclick="setNav('settlement')">結帳</button>
-      <button class="pos-nav-btn admin-only" id="nav-btn-staff"       onclick="setNav('staff')">人員</button>
+      <button class="pos-nav-btn"    id="nav-btn-roster"     onclick="setNav('roster')">會眾資料</button>
+      <button class="pos-nav-btn admin-only" id="nav-btn-stats"       onclick="setNav('stats')">統計報表</button>
+      <button class="pos-nav-btn admin-only" id="nav-btn-activity"    onclick="setNav('activity')">名痕加成</button>
+      <button class="pos-nav-btn admin-only" id="nav-btn-settlement"  onclick="setNav('settlement')">當日結帳</button>
+      <button class="pos-nav-btn admin-only" id="nav-btn-staff"       onclick="setNav('staff')">人員管理</button>
     </div>
 
     <main class="pos-content" id="pos-content">
@@ -2138,7 +2138,7 @@
 
       document.getElementById('pos-content').innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
-          <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">活動管理</span>
+          <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">名痕加成</span>
           <button class="btn btn-outline" onclick="backToCustomers()">← 返回客戶</button>
         </div>
 
@@ -3053,56 +3053,42 @@
         : `<span style="color:var(--border);font-size:9px;margin-left:4px">▼</span>`;
       const th = (k, label) => `<th onclick="sortRoster('${k}')" style="cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;user-select:none">${label}${arrow(k)}</th>`;
 
+      const sortOptions = [
+        ['name','角色名稱'], ['nomenCount','召引次數'], ['diningCount','純用餐次數'], ['pilgrimCount','朝聖次數'],
+        ['totalSpend','累計消費'], ['pointsTotal','名痕'], ['lastVisit','最後紀錄'],
+      ];
       document.getElementById('pos-content').innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
-          <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">客人名冊</span>
+          <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">會眾資料</span>
           <span style="font-size:14px;color:var(--dim)">共 ${customers.length} 位</span>
         </div>
-        <div style="margin-bottom:1rem">
-          <input class="pos-search-input" style="width:100%;box-sizing:border-box"
+        <div style="display:flex;gap:.6rem;margin-bottom:1rem">
+          <input class="pos-search-input" style="flex:1;box-sizing:border-box"
             placeholder="搜尋角色名 / Discord…"
             value="${esc(rosterSearch)}"
             oninput="onRosterSearch(this.value)">
+          <select class="pos-select" style="width:auto;flex-shrink:0" onchange="sortRoster(this.value)">
+            ${sortOptions.map(([k,label]) => `<option value="${k}"${rosterSort.key===k?' selected':''}>依${label}排序</option>`).join('')}
+          </select>
+          <button class="btn btn-outline" style="flex-shrink:0" onclick="toggleRosterSortDir()">${rosterSort.asc?'▲ 升冪':'▼ 降冪'}</button>
         </div>
         ${!enriched.length
           ? `<div class="pos-empty" style="height:auto;padding:3rem 0"><div class="pos-empty-icon">✦</div><div class="pos-empty-text">尚無客戶資料</div></div>`
-          : `<div class="pos-card" style="padding:0;overflow:auto">
-              <table class="roster-table">
-                <thead><tr>
-                  ${th('name','角色名稱')}
-                  ${th('server','伺服器')}
-                  ${th('discord','Discord')}
-                  ${th('nomenCount','召引次數')}
-                  ${th('diningCount','純用餐次數')}
-                  ${th('pilgrimCount','朝聖次數')}
-                  ${th('totalSpend','累計消費')}
-                  ${th('pointsTotal','名痕')}
-                  ${th('lastVisit','最後紀錄')}
-                  <th>狀態</th>
-                  <th></th>
-                </tr></thead>
-                <tbody>
-                  ${sorted.map(c => `<tr onclick="goToCustomer('${c.id}')">
-                    <td><span style="font-size:15px;font-weight:500;color:var(--text)">${esc(c.name)}</span></td>
-                    <td style="color:var(--dim)">${esc(c.server||'—')}</td>
-                    <td style="color:var(--dim)">${esc(c.discord||'—')}</td>
-                    <td>${c.nomenCount}</td>
-                    <td style="color:var(--dim)">${c.diningCount}</td>
-                    <td style="color:var(--dim)">${c.pilgrimCount}</td>
-                    <td>${c.totalSpend.toLocaleString()} Gil</td>
-                    <td style="color:var(--gold)">${c.pointsTotal||0} pt</td>
-                    <td style="color:var(--dim)">${c.lastVisit||'—'}</td>
-                    <td>${c.hasRedeemedUltimate
-                      ? `<span class="tag" style="background:rgba(192,80,80,.12);color:var(--red)">已授名</span>`
-                      : ((c.pointsTotal||0)>=666 && c.totalSpend>=33333333) ? `<span class="tag tag-spec">可授名</span>` : ''}</td>
-                    <td onclick="event.stopPropagation()">
-                      <button class="btn btn-outline btn-sm" style="font-size:11px;padding:.2rem .55rem" onclick="gotoCustomerProfile('${c.id}')">查看/編輯</button>
-                    </td>
-                  </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>`}`;
+          : !sorted.length
+          ? `<div class="pos-empty" style="height:auto;padding:3rem 0"><div class="pos-empty-icon">✦</div><div class="pos-empty-text">沒有符合的客戶</div></div>`
+          : sorted.map(c => `
+            <div class="member-row" onclick="goToCustomer('${c.id}')">
+              <div>
+                <div class="member-name">${esc(c.name)}${c.server ? ` <span class="vcard-server">@${esc(c.server)}</span>` : ''}</div>
+                <div class="member-sub">${esc(c.discord||'—')} ・ 召引 ${c.nomenCount} ・ 純用餐 ${c.diningCount} ・ 朝聖 ${c.pilgrimCount} ・ 累計消費 ${c.totalSpend.toLocaleString()} Gil${c.lastVisit?` ・ 最後紀錄 ${c.lastVisit}`:''}</div>
+              </div>
+              <div class="member-pts">
+                <div class="member-pts-val">${c.pointsTotal||0} pt</div>
+                <div class="member-pts-lbl">${c.hasRedeemedUltimate ? '已授名' : ((c.pointsTotal||0)>=666 && c.totalSpend>=33333333) ? '可授名' : '名痕'}</div>
+              </div>
+            </div>`).join('')}`;
     }
+    function toggleRosterSortDir() { rosterSort.asc = !rosterSort.asc; showRosterPage(); }
 
     function sortRoster(key) {
       if (rosterSort.key === key) rosterSort.asc = !rosterSort.asc;
@@ -3152,22 +3138,63 @@
           </div>
         </div>
         <div class="pos-card">
-          <div class="pos-card-title">召引紀錄</div>
+          <div class="pos-card-title">到訪紀錄</div>
           ${cv.length === 0
-            ? `<div style="font-size:14px;color:var(--dim);text-align:center;padding:.5rem 0">尚無召引紀錄</div>`
-            : `<table class="pos-table">
-              <thead><tr><th>日期</th><th>場次</th><th>類型</th><th>指名</th><th>使徒</th><th>服務</th><th>點餐</th><th>金額</th><th>名痕</th></tr></thead>
-              <tbody>${cv.map(v => `<tr>
-                <td style="white-space:nowrap">${v.date||'—'}</td>
-                <td style="white-space:nowrap">${v.time||'—'}</td>
-                <td><span class="tag ${v.type==='walkin'?'tag-walkin':'tag-booked'}">${v.type==='walkin'?'現場':'預約'}</span></td>
-                <td><span class="tag ${v.apostleType==='specified'?'tag-spec':'tag-unspec'}">${v.apostleType==='specified'?'指定':'不指定'}</span></td>
-                <td>${esc(v.apostleName||'—')}${v.apostleTag?`<div style="font-size:13px;color:${tagColor(v.apostleTag)};margin-top:2px">${esc(v.apostleTag)}</div>`:''}</td>
-                <td style="font-size:13px;color:var(--dim)">${(v.services||[]).map(sid=>SERVICES.find(s=>s.id===sid)?.name||sid).join('、')||'—'}</td>
-                <td style="font-size:13px;color:var(--dim)">${(v.orders||[]).map(o=>`${o.name}×${o.qty}`).join('、')||'—'}</td>
-                <td style="white-space:nowrap">${(v.total||0).toLocaleString()} Gil</td>
-                <td style="color:var(--gold)">＋${v.pointsEarned||0} pt${v.pointMultiplier>1?`<div style="font-size:13px;color:var(--dim);margin-top:2px">×${v.pointMultiplier}</div>`:''}</td>
-              </tr>`).join('')}</tbody></table>`}
+            ? `<div style="font-size:14px;color:var(--dim);text-align:center;padding:.5rem 0">尚無紀錄</div>`
+            : (() => {
+              const _WK = ['日','一','二','三','四','五','六'];
+              const _today = getBusinessDate();
+              const groups = {};
+              cv.forEach(v => { const d = v.date||'—'; if (!groups[d]) groups[d]=[]; groups[d].push(v); });
+              const sortedDates = Object.keys(groups).sort((a,b) => b.localeCompare(a));
+              return `<table class="pos-table">
+              <thead><tr>
+                <th>場次</th><th>類型</th><th>指名</th><th>使徒</th>
+                <th>服務</th><th>點餐</th><th>金額</th><th>名痕</th>
+              </tr></thead>
+              <tbody>${sortedDates.map(date => {
+                const group = groups[date].slice().sort((a,b) => {
+                  const td = (b.time||'').localeCompare(a.time||'');
+                  return td !== 0 ? td : (b.createdAt||'').localeCompare(a.createdAt||'');
+                });
+                const isToday = date === _today;
+                const dayLabel = date !== '—' ? (() => { const d=new Date(date+'T12:00:00'); return _WK[d.getDay()]; })() : '';
+                const dayTotal = group.reduce((s,v)=>s+(v.total||0)+(v.tips||[]).reduce((t,x)=>t+x.amount,0),0);
+                return `<tr><td colspan="8" style="background:rgba(0,0,0,.03);padding:.4rem .75rem;font-size:13px;letter-spacing:.04em;border-top:1px solid var(--border)">
+                  <span style="color:${isToday?'var(--gold)':'var(--fg)'};">${date}${dayLabel?` (${dayLabel})`:''}${isToday?' · 今日':''}</span>
+                  <span style="color:var(--dim);margin-left:.6rem;font-size:12px">${group.length} 筆 · ${dayTotal.toLocaleString()} Gil</span>
+                </td></tr>
+                ${group.map(v => {
+                  const isNomenVisit = isNomenRecord(v);
+                  return `<tr>
+                  <td style="white-space:nowrap">${v.time||'—'}</td>
+                  <td><span class="tag ${v.type==='walkin'?'tag-walkin':'tag-booked'}">${v.type==='walkin'?'現場':'預約'}</span></td>
+                  <td>${isNomenVisit ? `<span class="tag ${v.apostleType==='specified'?'tag-spec':'tag-unspec'}">${v.apostleType==='specified'?'指定':'不指定'}</span>` : '—'}</td>
+                  <td>
+                    ${esc(v.apostleName||'—')}
+                    ${v.apostleTag?`<div style="font-size:13px;color:${tagColor(v.apostleTag)};margin-top:2px">${esc(v.apostleTag)}</div>`:''}
+                  </td>
+                  <td><div style="font-size:12px;color:var(--dim);max-width:140px;white-space:normal;word-break:break-word">${(v.services||[]).map(sid=>SERVICES.find(s=>s.id===sid)?.name||sid).join('、')||'—'}</div></td>
+                  <td><div style="font-size:12px;color:var(--dim);max-width:120px;white-space:normal;word-break:break-word">${(v.orders||[]).map(o=>`${o.name}×${o.qty}`).join('、')||'—'}</div></td>
+                  <td style="white-space:nowrap">
+                    ${(v.total||0).toLocaleString()} Gil
+                    ${(v.tips||[]).map(t=>`<div style="font-size:12px;color:var(--gold);margin-top:2px">打賞 ${t.amount.toLocaleString()} → ${esc(t.to)}</div>`).join('')}
+                    <div style="display:flex;gap:.35rem;margin-top:4px;flex-wrap:wrap">
+                      ${v.date === _today && isNomenVisit && !visits.some(x=>x.customerId===v.customerId&&x.date===_today&&x.id!==v.id&&isNomenRecord(x)&&(x.time||'')>(v.time||'')) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="addOvertime('${v.id}')">加時</button>` : ''}
+                      ${v.date === _today ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="openAddTipModal('${v.id}','${id}')">＋ 打賞</button>` : ''}
+                      ${isEditableVisit(v) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="closeModal('modal-profile');openEditVisit('${v.id}','${id}')">編輯</button>` : ''}
+                      ${v.date === _today ? `<button class="btn btn-sm" style="font-size:11px;padding:.15rem .45rem;color:var(--red);border:1px solid rgba(192,80,80,.35);background:rgba(192,80,80,.08)" onclick="deleteVisit('${v.id}','${id}')">刪除</button>` : ''}
+                    </div>
+                  </td>
+                  <td style="color:var(--gold)">
+                    ${(v.pointsEarned||0) > 0
+                      ? `＋${v.pointsEarned} pt${v.eventName ? `<div style="font-size:14px;color:var(--dim);margin-top:2px">${esc(v.eventName)} ×${v.pointMultiplier}</div>` : v.pointMultiplier > 1 ? `<div style="font-size:14px;color:var(--dim);margin-top:2px">×${v.pointMultiplier}</div>` : ''}`
+                      : `<span style="color:var(--dim)">—</span>`}
+                  </td>
+                </tr>`;}).join('')}`;
+              }).join('')}</tbody>
+            </table>`;
+            })()}
         </div>`;
       document.getElementById('modal-profile').classList.add('open');
     }
@@ -3419,11 +3446,22 @@
     // ────────────────────────────────────────────────────────────
     //  今日結帳
     // ────────────────────────────────────────────────────────────
-    let _svPrice = 0, _svQty = 1, _numPilgrims = 1, _selectedPilgrims = [], _schedPilgrimsDate = '';
+    const SOUVENIR_ITEMS = [
+      { id: 'holy_water',  name: '聖水' },
+      { id: 'white_pearl', name: '白珍珠' },
+      { id: 'black_pearl', name: '黑珍珠' },
+    ];
+    let _svItems = { holy_water: {price:0,qty:1}, white_pearl: {price:0,qty:1}, black_pearl: {price:0,qty:1} };
+    let _numPilgrims = 1, _selectedPilgrims = [], _schedPilgrimsDate = '';
 
     function _onSettleInput(id, val) {
-      if (id === 'settle-sv-price')   _svPrice   = parseInt(val) || 0;
-      if (id === 'settle-sv-qty')     _svQty     = Math.max(1, parseInt(val) || 1);
+      const svMatch = id.match(/^settle-sv-(price|qty)-(.+)$/);
+      if (svMatch) {
+        const [, field, itemId] = svMatch;
+        if (!_svItems[itemId]) _svItems[itemId] = { price:0, qty:1 };
+        if (field === 'price') _svItems[itemId].price = parseInt(val) || 0;
+        else                   _svItems[itemId].qty   = Math.max(1, parseInt(val) || 1);
+      }
       if (id === 'settle-num-pilgrims') _numPilgrims = Math.max(1, parseInt(val) || 1);
       const pos = document.getElementById(id)?.selectionStart;
       showSettlementPage();
@@ -3461,11 +3499,14 @@
 
     function showSettlementPage() {
       // 保留輸入值
-      const pEl = document.getElementById('settle-sv-price');
-      const qEl = document.getElementById('settle-sv-qty');
+      SOUVENIR_ITEMS.forEach(item => {
+        const pEl = document.getElementById('settle-sv-price-'+item.id);
+        const qEl = document.getElementById('settle-sv-qty-'+item.id);
+        if (!_svItems[item.id]) _svItems[item.id] = { price:0, qty:1 };
+        if (pEl) _svItems[item.id].price = parseInt(pEl.value) || 0;
+        if (qEl) _svItems[item.id].qty   = Math.max(1, parseInt(qEl.value) || 1);
+      });
       const gEl = document.getElementById('settle-num-pilgrims');
-      if (pEl) _svPrice   = parseInt(pEl.value) || 0;
-      if (qEl) _svQty     = Math.max(1, parseInt(qEl.value) || 1);
       if (gEl) _numPilgrims = Math.max(1, parseInt(gEl.value) || 1);
 
       const today = getBusinessDate();
@@ -3501,7 +3542,7 @@
       const numA   = names.length || 1;
 
       // 紀念品計算
-      const svTotal  = _svPrice * _svQty;
+      const svTotal  = SOUVENIR_ITEMS.reduce((s,item) => s + _svItems[item.id].price * _svItems[item.id].qty, 0);
       const svHouse  = Math.floor(svTotal * 0.7);
       const svPool   = Math.floor(svTotal * 0.2); // 使徒總池
       const svPilgrim  = svTotal - svHouse - svPool;
@@ -3645,15 +3686,21 @@
       const profit    = houseTotal;
 
       document.getElementById('pos-content').innerHTML = `
-        <div style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold);margin-bottom:1.25rem">今日結帳</div>
+        <div style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold);margin-bottom:1.25rem">當日結帳</div>
 
         <div class="settle-souvenir">
-          <div class="settle-sv-row" style="margin-top:0;margin-bottom:.55rem">
-            <span style="font-size:12px;color:var(--dim);letter-spacing:.06em;min-width:48px">紀念品</span>
-            <input id="settle-sv-price" type="number" class="settle-input" placeholder="扣稅後單價" value="${_svPrice||''}" min="0" style="width:140px" oninput="_onSettleInput('settle-sv-price',this.value)">
+          <div style="font-size:12px;color:var(--dim);letter-spacing:.06em;margin-bottom:.5rem">紀念品</div>
+          ${SOUVENIR_ITEMS.map(item => `
+          <div class="settle-sv-row" style="margin-top:0;margin-bottom:.4rem">
+            <span style="font-size:14px;min-width:48px">${item.name}</span>
+            <input id="settle-sv-price-${item.id}" type="number" class="settle-input" placeholder="扣稅後單價" value="${_svItems[item.id].price||''}" min="0" style="width:140px" oninput="_onSettleInput('settle-sv-price-${item.id}',this.value)">
             <span style="color:var(--dim)">×</span>
-            <input id="settle-sv-qty" type="number" class="settle-input" placeholder="數量" value="${_svQty}" min="1" style="width:64px" oninput="_onSettleInput('settle-sv-qty',this.value)">
+            <input id="settle-sv-qty-${item.id}" type="number" class="settle-input" placeholder="數量" value="${_svItems[item.id].qty}" min="1" style="width:64px" oninput="_onSettleInput('settle-sv-qty-${item.id}',this.value)">
             <span style="color:var(--dim)">=</span>
+            <span style="color:var(--text);font-weight:600">${(_svItems[item.id].price*_svItems[item.id].qty).toLocaleString()} Gil</span>
+          </div>`).join('')}
+          <div class="settle-sv-row" style="margin-top:.5rem;padding-top:.5rem;border-top:1px solid var(--border)">
+            <span style="font-size:12px;color:var(--dim)">紀念品合計</span>
             <span style="color:var(--gold);font-weight:700;font-size:1rem">${svTotal.toLocaleString()} Gil</span>
             ${svTotal ? `<span style="font-size:12px;color:var(--dim)">（店家 ${svHouse.toLocaleString()} ／使徒 ${svPool.toLocaleString()} ／引路人 ${svPilgrim.toLocaleString()}）</span>` : ''}
           </div>
