@@ -568,9 +568,15 @@
     const apostleCount = uids.filter(uid => ALL_APOSTLES[uid]?.tag === '食罪' || ALL_APOSTLES[uid]?.tag === '妖異').length;
     return hasJinghuo && pilgrimCount >= 1 && apostleCount >= 3;
   }
+  function slotDateTime(dateStr, time) {
+    const d = new Date(dateStr + 'T' + time + ':00');
+    if (time === '00:00') d.setDate(d.getDate() + 1);
+    return d;
+  }
   function getAvailTimes(dateStr) {
     if (!bizStatus[dateStr]?.isOpen) return [];
-    return TIME_SLOTS.filter(t => isSlotStaffed(dateStr, t));
+    const cutoff = new Date(Date.now() + 12 * 60 * 60 * 1000);
+    return TIME_SLOTS.filter(t => isSlotStaffed(dateStr, t) && slotDateTime(dateStr, t) >= cutoff);
   }
   function getApostleBookableTimes(dateStr, uid) {
     if (APOSTLES.find(a => a.uid === uid)?.bookable === false) return [];
