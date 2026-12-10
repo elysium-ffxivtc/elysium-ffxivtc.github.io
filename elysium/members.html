@@ -45,11 +45,11 @@
     .modal-img-btn svg { width: 14px; height: 14px; stroke: rgba(184,144,96,1); }
 
     /* ── Members 分割排版：左名冊 / 右介紹頁，整頁呈現、不裝框 ── */
-    .ms-page-section { padding-top: 90px; position: relative; background: var(--bg); user-select: none; }
+    .ms-page-section { padding-top: 60px; position: relative; background: var(--bg); user-select: none; }
     @media (max-width: 768px) { .ms-page-section { padding-top: 60px; } }
     .ms-split {
       display: grid; grid-template-columns: 1fr 1fr;
-      min-height: calc(100vh - 90px);
+      min-height: calc(100vh - 60px);
     }
     @media (max-width: 768px) { .ms-split { min-height: 0; } }
     .ms-roster, .ms-detail { position: relative; }
@@ -113,8 +113,8 @@
     }
 
     .ms-detail {
-      position: sticky; top: 90px;
-      overflow-y: auto; height: calc(100vh - 90px);
+      position: sticky; top: 60px;
+      overflow-y: auto; height: calc(100vh - 60px);
       padding: 2.4rem max(4rem, calc((100vw - 1156px) / 2 + 4rem)) 2.4rem 1.6rem;
     }
     .ms-detail::before {
@@ -167,7 +167,7 @@
       font-size: .58rem; letter-spacing: .04em; color: var(--gold);
       background: rgba(184,144,96,.12); border: 1px solid rgba(184,144,96,.4);
       border-radius: 3px; padding: .12rem .4rem; margin-top: 1.3rem;
-      cursor: pointer; transition: background .2s, border-color .2s;
+      cursor: url('image/arr-cursors/arr-small-link.cur'), pointer; transition: background .2s, border-color .2s;
     }
     .ms-view-tag:hover { background: rgba(184,144,96,.22); border-color: rgba(184,144,96,.65); }
     .ms-view-tag svg { width: 8px; height: 8px; stroke: var(--gold); }

@@ -46,7 +46,7 @@ body {
 
 nav {
   position: fixed; top: 0; left: 0; right: 0; z-index: 200;
-  height: 90px; padding: 0 3.5rem 0 1.5rem;
+  height: 60px; padding: 0 3.5rem 0 1.5rem;
   display: flex; align-items: stretch; justify-content: space-between;
   background: #ffffff;
   border-bottom: 1px solid var(--border);
@@ -58,7 +58,7 @@ nav {
 }
 
 .nav-logo-img {
-  height: 87px; width: auto; display: block;
+  height: 54px; width: auto; display: block;
   mix-blend-mode: multiply;
 }
 
@@ -396,7 +396,7 @@ p { font-size: .95rem; color: #545454; line-height: 1.8; margin-bottom: 1.2rem; 
 }
 
 .members-section.pt-nav {
-  padding-top: calc(90px + 5rem);
+  padding-top: calc(60px + 5rem);
 }
 .members-section.bg-muted {
   background: var(--bg);
@@ -632,7 +632,7 @@ p { font-size: .95rem; color: #545454; line-height: 1.8; margin-bottom: 1.2rem; 
 .nomen-hero {
   display: grid;
   grid-template-columns: 68fr 32fr;
-  padding-top: 90px;
+  padding-top: 60px;
   max-width: 1200px;
   margin: 0 auto;
 }
