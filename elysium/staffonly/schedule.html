@@ -1174,6 +1174,16 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
                  background:none;cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;font-family:inherit;font-size:13px">
           <span style="font-size:8px">●</span>${biz?.isOpen ? '預定營業' : '休業中'}
         </button>
+      </div>
+      <div class="biz-toggle-row">
+        <span style="font-size:13px">交名留影</span>
+        <button onclick="togglePhotoOpen('${date}')"
+          style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .85rem;
+                 border:1px solid ${biz?.photoOpen === false ? 'var(--border)' : 'var(--green)'};
+                 color:${biz?.photoOpen === false ? 'var(--dim)' : 'var(--green)'};
+                 background:none;cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;font-family:inherit;font-size:13px">
+          <span style="font-size:8px">●</span>${biz?.photoOpen === false ? '本日不開放' : '本日開放'}
+        </button>
       </div>`;
 
     const slotsHtml = TIME_SLOTS.map(t => {
@@ -1217,9 +1227,17 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
 
   function toggleBiz(date) {
     const isOpen = bizStatus[date]?.isOpen || false;
-    set(dbRef(db, 'bizStatus/' + date), {
+    update(dbRef(db, 'bizStatus/' + date), {
       isOpen: !isOpen, autoSet: false,
       setBy: currentUser.displayName, setAt: new Date().toISOString()
+    });
+  }
+
+  function togglePhotoOpen(date) {
+    const photoOpen = bizStatus[date]?.photoOpen !== false;
+    update(dbRef(db, 'bizStatus/' + date), {
+      photoOpen: !photoOpen,
+      photoSetBy: currentUser.displayName, photoSetAt: new Date().toISOString()
     });
   }
 
@@ -1234,7 +1252,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
       const cur = bizStatus[date];
       if (cur?.autoSet === false) continue; // 管理員手動設定，不覆蓋
       if (shouldBeOpen && !cur?.isOpen) {
-        writes.push(set(dbRef(db, 'bizStatus/' + date), {
+        writes.push(update(dbRef(db, 'bizStatus/' + date), {
           isOpen: true, autoSet: true, setAt: new Date().toISOString()
         }));
       } else if (!shouldBeOpen && cur?.isOpen) {
@@ -1509,7 +1527,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     signInGoogle, doSignOut, doBootstrap, doRegister,
     setTab, setScheduleSubTab, prevMonth, nextMonth,
     openSlotView, closeSlotView, tapSlot,
-    openDayModal, closeDayModal, removePerson, toggleBiz,
+    openDayModal, closeDayModal, removePerson, toggleBiz, togglePhotoOpen,
     openAddModal, closeAddModal, confirmAdd,
     openAnnoModal, closeAnnoModal, saveAnnouncement, clearAnnouncement,
     openBulkModal, closeBulkModal, confirmBulk, setBulkMode, toggleBulkDay, onWeekCheck,
