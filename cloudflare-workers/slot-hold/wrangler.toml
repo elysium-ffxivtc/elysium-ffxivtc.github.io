@@ -1,0 +1,5 @@
+name = "elysium-slot-hold"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+
+# FB_DB_SECRET 不要寫在這裡，用 secret 設定（見 README.md）

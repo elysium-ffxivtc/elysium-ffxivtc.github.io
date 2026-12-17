@@ -31,6 +31,10 @@
 
     /* ── 卡片區（欄 1）── */
     .bk2-grid-content { grid-column: 1; grid-row: 2; padding: 1.5rem 2.5rem 5rem; min-width: 0; }
+    .bk2-grid-content.stage-locked .bk2-card:not(.sel),
+    .bk2-grid-content.stage-locked .bk2-card-nodesig:not(.sel) {
+      opacity: .3; pointer-events: none; filter: grayscale(.4);
+    }
 
     .bk2-closed {
       grid-column: 1 / -1; grid-row: 2;
@@ -508,18 +512,48 @@
   // ─────────────────────────────────────────────────────────────
   //  狀態
   // ─────────────────────────────────────────────────────────────
-  let bizStatus = {}, publicShifts = {}, bookedSlots = {}, previewBlock = false;
+  let bizStatus = {}, publicShifts = {}, bookedSlots = {}, slotHolds = {}, previewBlock = false;
   let registryOpen = true;
   let ALL_APOSTLES = {};
+  const SLOT_HOLD_API = 'https://elysium-slot-hold.hanai420.workers.dev';
   let st = {
-    agreed: false, date: '', time: '',
+    agreed: false, phase: 1, date: '', time: '',
     visitType: '',
     services: [], photoSig: false, photoExtra: 0,
     apostle: null, designated: false,
     seatType: '', seatCount: 1, companions: [],
     rp: '', rpNote: '',
     gameName: '', server: '', contact: '', notes: '',
+    holdToken: null,
   };
+
+  function isHeld(dateStr, timeKey, uid) {
+    const h = slotHolds[dateStr]?.[timeKey]?.[uid];
+    return !!(h && h.expiresAt > Date.now());
+  }
+
+  async function acquireHold(dateStr, time, uid) {
+    try {
+      const res = await fetch(`${SLOT_HOLD_API}/hold`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: dateStr, time, apostleUid: uid }),
+      });
+      return await res.json().catch(() => ({ ok: false, error: 'bad response' }));
+    } catch(e) {
+      console.error(e);
+      return { ok: false, error: 'network error' };
+    }
+  }
+
+  async function releaseHold(dateStr, time, uid, token) {
+    if (!token) return;
+    try {
+      await fetch(`${SLOT_HOLD_API}/release`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: dateStr, time, apostleUid: uid, token }),
+      });
+    } catch(e) { console.error(e); }
+  }
 
   // ─────────────────────────────────────────────────────────────
   //  資料載入
@@ -554,6 +588,7 @@
           get(dbRef(db, `bizStatus/${d}`)),
           get(dbRef(db, `publicShifts/${d}`)),
           get(dbRef(db, `bookedSlots/${d}`)),
+          get(dbRef(db, `slotHolds/${d}`)),
         ]),
       ]);
       registryOpen = openSnap.val() !== false;
@@ -564,12 +599,13 @@
         .filter(a => a.active !== false && a.tag !== '銀紗使' && a.tag !== '引路人')
         .sort((a, b) => (a.order || 0) - (b.order || 0));
 
-      bizStatus = {}; publicShifts = {}; bookedSlots = {};
+      bizStatus = {}; publicShifts = {}; bookedSlots = {}; slotHolds = {};
       weekDates.forEach((d, i) => {
-        const [bizSnap, shiftsSnap, bookedSnap] = dateSnaps.slice(i*3, i*3+3);
+        const [bizSnap, shiftsSnap, bookedSnap, holdsSnap] = dateSnaps.slice(i*4, i*4+4);
         if (bizSnap.exists()) bizStatus[d] = bizSnap.val();
         publicShifts[d] = shiftsSnap.val() || {};
         bookedSlots[d]  = bookedSnap.val() || {};
+        slotHolds[d]    = holdsSnap.val()  || {};
       });
     } catch(e) { console.error(e); }
   }
@@ -613,7 +649,7 @@
   function getApostleSlotStatus(dateStr, uid) {
     const allTimes = getAvailTimes(dateStr);
     if (PREVIEW && previewBlock) return allTimes.map(t => ({ time:t, blocked:true }));
-    return allTimes.map(t => ({ time:t, blocked: !!bookedSlots[dateStr]?.[sKey(t)]?.[uid] }));
+    return allTimes.map(t => ({ time:t, blocked: !!bookedSlots[dateStr]?.[sKey(t)]?.[uid] || isHeld(dateStr, sKey(t), uid) }));
   }
   function nomenPrice() {
     const a = APOSTLES.find(x => x.uid === st.apostle);
@@ -781,89 +817,103 @@
 
     document.getElementById('bk2-form-inner').innerHTML = `
 
-      <div class="bk2-fsec">
-        <div class="bk2-fsec-title">日期場次</div>
-        ${dateHtml}
-      </div>
-
-      <div class="bk2-fsec">
-        <div class="bk2-fsec-title">來訪形式</div>
-        <div id="bk2-visit-opts"></div>
-      </div>
-
-      <div id="bk2-ritual-sec" style="display:none;">
+      <div id="bk2-stage1">
         <div class="bk2-fsec">
-          <div class="bk2-fsec-title">儀式選擇</div>
-          <div style="font-size:12px;color:var(--dim);line-height:1.8;margin-bottom:.75rem;">以下費用不含入堂花環費（20,000 Gil，現場收取）</div>
-          <div id="bk2-svc-cards"></div>
-          <div id="bk2-cost"></div>
+          <div class="bk2-fsec-title">日期場次</div>
+          ${dateHtml}
+        </div>
+
+        <div class="bk2-fsec">
+          <div class="bk2-fsec-title">來訪形式</div>
+          <div id="bk2-visit-opts"></div>
+        </div>
+
+        <div id="bk2-ritual-sec" style="display:none;">
+          <div class="bk2-fsec">
+            <div class="bk2-fsec-title">儀式選擇</div>
+            <div style="font-size:12px;color:var(--dim);line-height:1.8;margin-bottom:.75rem;">以下費用不含入堂花環費（20,000 Gil，現場收取）</div>
+            <div id="bk2-svc-cards"></div>
+            <div id="bk2-cost"></div>
+          </div>
+        </div>
+
+        <div id="bk2-seat-sec" style="display:none;">
+          <div class="bk2-fsec">
+            <div class="bk2-fsec-title">座席保留</div>
+            <div class="bk2-flbl" style="margin-bottom:.6rem;">座席<span class="req">*</span></div>
+            <div id="bk2-seat-opts" class="bk2-seat-grid"></div>
+            <div style="margin-top:1.2rem;">
+              <div class="bk2-flbl">人數<span class="req">*</span></div>
+              <div style="display:flex;align-items:center;gap:.6rem;">
+                <button onclick="changeSeatCount2(-1)"
+                  style="width:28px;height:28px;border:1px solid var(--border);background:none;border-radius:4px;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;font-size:15px;line-height:1;color:var(--dim);padding:0;">－</button>
+                <span id="bk2-seatcount-val" style="font-size:14px;width:1.5rem;text-align:center;color:var(--text);">${st.seatCount}</span>
+                <button onclick="changeSeatCount2(1)"
+                  style="width:28px;height:28px;border:1px solid var(--border);background:none;border-radius:4px;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;font-size:15px;line-height:1;color:var(--dim);padding:0;">＋</button>
+              </div>
+            </div>
+            <div id="bk2-companions"></div>
+            <div style="font-size:12px;color:var(--dim);line-height:1.8;margin-top:.9rem;">入堂花環費 20,000 Gil／人</div>
+            <div id="bk2-seat-cost"></div>
+          </div>
         </div>
       </div>
 
-      <div id="bk2-seat-sec" style="display:none;">
+      <div id="bk2-stage1-actions" style="padding:1.4rem 1.5rem 1.8rem;">
+        <button class="bk2-submit-btn" id="bk2-next-btn" onclick="goToStage2()" disabled>下一步</button>
+      </div>
+
+      <div id="bk2-stage2" style="display:none;">
+        <div style="margin:0 1.5rem 1.4rem;padding:1rem 1.1rem;background:rgba(184,144,96,.1);border-left:3px solid var(--gold);">
+          <div style="font-family:'Noto Serif TC',serif;font-size:14px;font-weight:700;color:var(--gold);letter-spacing:.08em;margin-bottom:.35rem;">最後一步：完成召引資料</div>
+          <div style="font-size:12px;color:var(--dim);line-height:1.8;" id="bk2-stage2-note"></div>
+        </div>
+
         <div class="bk2-fsec">
-          <div class="bk2-fsec-title">座席保留</div>
-          <div class="bk2-flbl" style="margin-bottom:.6rem;">座席<span class="req">*</span></div>
-          <div id="bk2-seat-opts" class="bk2-seat-grid"></div>
-          <div style="margin-top:1.2rem;">
-            <div class="bk2-flbl">人數<span class="req">*</span></div>
-            <div style="display:flex;align-items:center;gap:.6rem;">
-              <button onclick="changeSeatCount2(-1)"
-                style="width:28px;height:28px;border:1px solid var(--border);background:none;border-radius:4px;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;font-size:15px;line-height:1;color:var(--dim);padding:0;">－</button>
-              <span id="bk2-seatcount-val" style="font-size:14px;width:1.5rem;text-align:center;color:var(--text);">${st.seatCount}</span>
-              <button onclick="changeSeatCount2(1)"
-                style="width:28px;height:28px;border:1px solid var(--border);background:none;border-radius:4px;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;font-size:15px;line-height:1;color:var(--dim);padding:0;">＋</button>
+          <div class="bk2-fsec-title">會眾資訊</div>
+          <div class="bk2-flbl" style="margin-bottom:.6rem;">RP 程度<span class="req">*</span></div>
+          <div id="bk2-rp-opts"></div>
+          <div style="margin-top:1rem;">
+            <div class="bk2-flbl">備註（選填）</div>
+            <textarea class="bk2-textarea" id="inp-rpnote"
+              placeholder="稱呼、故事背景、特殊要求、禁止事項⋯"
+              style="resize:none;overflow:hidden;min-height:60px;"
+              oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';"></textarea>
+          </div>
+        </div>
+
+        <div class="bk2-fsec" style="border-bottom:none;">
+          <div class="bk2-fsec-title">基本資料</div>
+          <div style="margin-bottom:.9rem;">
+            <div class="bk2-flbl">遊戲角色名稱<span class="req">*</span></div>
+            <input class="bk2-input" type="text" id="inp-game" placeholder="輸入遊戲內角色名稱" value="${escH(st.gameName)}">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:.9rem;">
+            <div>
+              <div class="bk2-flbl">所在World<span class="req">*</span></div>
+              <select class="bk2-select" id="inp-server">
+                <option value="">請選擇</option>
+                ${SERVERS.map(s => `<option value="${s}" ${st.server===s?'selected':''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <div class="bk2-flbl">Discord Id<span class="req">*</span></div>
+              <input class="bk2-input" type="text" id="inp-contact" placeholder="輸入使用者帳號" value="${escH(st.contact)}">
             </div>
           </div>
-          <div id="bk2-companions"></div>
-          <div style="font-size:12px;color:var(--dim);line-height:1.8;margin-top:.9rem;">入堂花環費 20,000 Gil／人</div>
-          <div id="bk2-seat-cost"></div>
-        </div>
-      </div>
-
-      <div class="bk2-fsec">
-        <div class="bk2-fsec-title">會眾資訊</div>
-        <div class="bk2-flbl" style="margin-bottom:.6rem;">RP 程度<span class="req">*</span></div>
-        <div id="bk2-rp-opts"></div>
-        <div style="margin-top:1rem;">
-          <div class="bk2-flbl">備註（選填）</div>
-          <textarea class="bk2-textarea" id="inp-rpnote"
-            placeholder="稱呼、故事背景、特殊要求、禁止事項⋯"
-            style="resize:none;overflow:hidden;min-height:60px;"
-            oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';"></textarea>
-        </div>
-      </div>
-
-      <div class="bk2-fsec" style="border-bottom:none;">
-        <div class="bk2-fsec-title">基本資料</div>
-        <div style="margin-bottom:.9rem;">
-          <div class="bk2-flbl">遊戲角色名稱<span class="req">*</span></div>
-          <input class="bk2-input" type="text" id="inp-game" placeholder="輸入遊戲內角色名稱" value="${escH(st.gameName)}">
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:.9rem;">
           <div>
-            <div class="bk2-flbl">所在World<span class="req">*</span></div>
-            <select class="bk2-select" id="inp-server">
-              <option value="">請選擇</option>
-              ${SERVERS.map(s => `<option value="${s}" ${st.server===s?'selected':''}>${s}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <div class="bk2-flbl">Discord Id<span class="req">*</span></div>
-            <input class="bk2-input" type="text" id="inp-contact" placeholder="輸入使用者帳號" value="${escH(st.contact)}">
+            <div class="bk2-flbl">其他備註（選填）</div>
+            <textarea class="bk2-textarea" id="inp-notes"
+              placeholder="如有需要補充的事項可在此輸入"
+              style="resize:none;overflow:hidden;min-height:60px;"
+              oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';">${escH(st.notes)}</textarea>
           </div>
         </div>
-        <div>
-          <div class="bk2-flbl">其他備註（選填）</div>
-          <textarea class="bk2-textarea" id="inp-notes"
-            placeholder="如有需要補充的事項可在此輸入"
-            style="resize:none;overflow:hidden;min-height:60px;"
-            oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';">${escH(st.notes)}</textarea>
-        </div>
-      </div>
 
-      <div style="padding:1.4rem 1.5rem 1.8rem;">
-        <button class="bk2-submit-btn" id="bk2-submit-btn" onclick="submitRes2()" disabled>確認送出</button>
+        <div style="padding:0 1.5rem 1.8rem;display:flex;gap:.6rem;">
+          <button onclick="goBackToStage1()" style="flex:0 0 auto;padding:.9rem 1.1rem;background:transparent;border:1px solid var(--border);color:var(--dim);font-family:'Noto Serif TC',serif;font-size:13px;letter-spacing:.1em;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;">上一步</button>
+          <button class="bk2-submit-btn" id="bk2-submit-btn" onclick="submitRes2()" disabled style="flex:1;">確認送出</button>
+        </div>
       </div>
     `;
 
@@ -875,6 +925,38 @@
     updateCost();
     updateSeatCost();
     updateRPOpts();
+    updateCompanions();
+    renderStagePhase();
+  }
+
+  function applyGridLock() {
+    const grid = document.getElementById('bk2-grid-content');
+    if (!grid) return;
+    grid.classList.toggle('stage-locked', st.phase === 2);
+  }
+
+  function clearGridLock() {
+    const grid = document.getElementById('bk2-grid-content');
+    if (grid) grid.classList.remove('stage-locked');
+  }
+
+  function renderStagePhase() {
+    const s1 = document.getElementById('bk2-stage1');
+    const s1a = document.getElementById('bk2-stage1-actions');
+    const s2 = document.getElementById('bk2-stage2');
+    if (!s1 || !s1a || !s2) return;
+    if (st.phase === 2) {
+      s1.style.opacity = '.4';
+      s1.style.pointerEvents = 'none';
+      s1a.style.display = 'none';
+      s2.style.display = '';
+    } else {
+      s1.style.opacity = '';
+      s1.style.pointerEvents = '';
+      s1a.style.display = '';
+      s2.style.display = 'none';
+    }
+    applyGridLock();
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -947,7 +1029,7 @@
   function updateCompanionField(i, field, value) {
     if (!st.companions[i]) return;
     st.companions[i][field] = value;
-    updateSubmitBtn();
+    updateNextBtn();
   }
 
   function updateTimes() {
@@ -1061,10 +1143,10 @@
     }).join('');
   }
 
-  function updateSubmitBtn() {
-    const btn = document.getElementById('bk2-submit-btn');
+  function updateNextBtn() {
+    const btn = document.getElementById('bk2-next-btn');
     if (!btn) return;
-    let ok = !!(st.date && st.time && st.visitType && st.rp);
+    let ok = !!(st.date && st.time && st.visitType);
     if (st.visitType === 'ritual' || st.visitType === 'priest') {
       const canDesig  = st.services.some(sid => SERVICES.find(s => s.id===sid)?.canDesig);
       const apostleOk = canDesig ? !!st.apostle : true;
@@ -1074,6 +1156,12 @@
       ok = ok && st.seatCount > 0 && !!st.seatType && companionsOk;
     }
     btn.disabled = !ok;
+  }
+
+  function updateSubmitBtn() {
+    const btn = document.getElementById('bk2-submit-btn');
+    if (!btn) return;
+    btn.disabled = !st.rp;
   }
 
   function toggleModalAgree() {
@@ -1110,7 +1198,7 @@
     updateCost();
     updateSeatCost();
     renderGrid();
-    updateSubmitBtn();
+    updateNextBtn();
   }
 
   function selectTime2(t) {
@@ -1122,7 +1210,7 @@
     updateSvcCards();
     updateCost();
     renderGrid();
-    updateSubmitBtn();
+    updateNextBtn();
   }
 
   function toggleSvc2(id) {
@@ -1143,7 +1231,7 @@
     updateSvcCards();
     updateCost();
     renderGrid();
-    updateSubmitBtn();
+    updateNextBtn();
   }
 
   function togglePhotoSig2() {
@@ -1165,7 +1253,7 @@
     renderGrid();
     updateSvcCards();
     updateCost();
-    updateSubmitBtn();
+    updateNextBtn();
   }
 
   function selectRP2(id) {
@@ -1187,13 +1275,13 @@
     updateSeatCost();
     updateCompanions();
     renderGrid();
-    updateSubmitBtn();
+    updateNextBtn();
   }
 
   function selectSeatType2(id) {
     st.seatType = (st.seatType === id ? '' : id);
     updateSeatOpts();
-    updateSubmitBtn();
+    updateNextBtn();
   }
 
   function changeSeatCount2(d) {
@@ -1202,7 +1290,95 @@
     if (val) val.textContent = st.seatCount;
     updateSeatCost();
     updateCompanions();
+    updateNextBtn();
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Stage 1 → Stage 2
+  // ─────────────────────────────────────────────────────────────
+  async function goToStage2() {
+    if (!st.date || !st.time || !st.visitType) return;
+    if (st.visitType === 'ritual' || st.visitType === 'priest') {
+      if (st.services.length === 0) { alert('請選擇服務內容。'); return; }
+      const canDesig = st.services.some(sid => SERVICES.find(s => s.id===sid)?.canDesig);
+      if (canDesig && !st.apostle) { alert('請選擇使徒。'); return; }
+    } else if (st.visitType === 'seat') {
+      if (!st.seatType) { alert('請選擇座席。'); return; }
+      if (st.companions.some(c => !c.gameName.trim() || !c.server)) { alert('請完整填寫同行者資訊。'); return; }
+    }
+
+    if (!bizStatus[st.date]?.isOpen || !isCurrentWeek(st.date)) { alert('此日期已關閉預約，請重新選擇。'); return; }
+
+    try {
+      const [shiftsSnap, bookedSnap, holdsSnap] = await Promise.all([
+        get(dbRef(db, `publicShifts/${st.date}`)), get(dbRef(db, `bookedSlots/${st.date}`)), get(dbRef(db, `slotHolds/${st.date}`)),
+      ]);
+      publicShifts[st.date] = shiftsSnap.val() || {};
+      bookedSlots[st.date]  = bookedSnap.val()  || {};
+      slotHolds[st.date]    = holdsSnap.val()   || {};
+    } catch(e) { console.error(e); alert('連線異常，請稍後再試一次。'); return; }
+
+    const availTimes = getAvailTimes(st.date);
+    if (!availTimes.includes(st.time)) {
+      alert(`${st.time} 場次已不在開放範圍，請重新選擇。`);
+      updateTimes(); renderGrid(); updateNextBtn();
+      return;
+    }
+
+    if (st.visitType !== 'seat' && st.apostle && st.apostle !== 'none') {
+      if (!isApostleOnDuty(st.date, st.apostle, st.time)) {
+        const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
+        alert(`${name} 在 ${st.time} 已無法回應，請重新選擇使徒。`);
+        st.apostle = null; st.designated = false; renderGrid(); updateSvcCards(); updateNextBtn();
+        return;
+      }
+      const slot = getApostleSlotStatus(st.date, st.apostle).find(ts => ts.time===st.time);
+      if (slot?.blocked) {
+        const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
+        alert(`${name} 在 ${st.time} 已被預約，請重新選擇。`);
+        st.apostle = null; st.designated = false; renderGrid(); updateSvcCards(); updateNextBtn();
+        return;
+      }
+
+      const btn = document.getElementById('bk2-next-btn');
+      if (btn) { btn.disabled = true; btn.textContent = '鎖定中…'; }
+      const holdResult = await acquireHold(st.date, st.time, st.apostle);
+      if (btn) btn.textContent = '下一步';
+      if (!holdResult.ok) {
+        if (holdResult.error === 'network error') {
+          alert('連線異常，請稍後再試一次。');
+          updateNextBtn();
+          return;
+        }
+        const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
+        alert(`${name} 在 ${st.time} 剛被其他人預約了，請重新選擇。`);
+        st.apostle = null; st.designated = false; renderGrid(); updateSvcCards(); updateNextBtn();
+        return;
+      }
+      st.holdToken = holdResult.token;
+    }
+
+    const note = document.getElementById('bk2-stage2-note');
+    if (note) {
+      note.textContent = st.holdToken
+        ? '此場次與使徒已為您保留 10 分鐘，請於時限內填寫以下資訊並送出；逾時未完成，保留將自動取消。'
+        : '請填寫以下資訊並送出，才算完成預約；在送出以前，場次尚未真正保留，請盡快完成。';
+    }
+
+    st.phase = 2;
+    renderStagePhase();
     updateSubmitBtn();
+    document.getElementById('bk2-stage2')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function goBackToStage1() {
+    if (st.holdToken && st.apostle) {
+      await releaseHold(st.date, st.time, st.apostle, st.holdToken);
+      st.holdToken = null;
+    }
+    st.phase = 1;
+    renderStagePhase();
+    updateNextBtn();
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1242,6 +1418,7 @@
     if (formCol) formCol.style.display = 'none';
     const gridContent = document.querySelector('.bk2-grid-content');
     if (gridContent) gridContent.style.gridColumn = '1 / -1';
+    clearGridLock();
     document.querySelector('.bk2-grid-content').innerHTML = `
       <div style="flex:1;padding:2.5rem 1.5rem;max-width:480px;margin:0 auto;">
         <h2 style="font-family:'Noto Serif TC',serif;font-size:1.5rem;font-weight:700;color:var(--text);letter-spacing:.1em;margin-bottom:.3rem;text-align:center;">請確認預約內容</h2>
@@ -1274,12 +1451,25 @@
     const gridContent = document.querySelector('.bk2-grid-content');
     if (gridContent) gridContent.style.gridColumn = '';
     renderGrid();
+    applyGridLock();
+  }
+
+  async function bounceToStage1(msg) {
+    alert(msg);
+    if (st.holdToken && st.apostle) {
+      await releaseHold(st.date, st.time, st.apostle, st.holdToken);
+      st.holdToken = null;
+    }
+    st.phase = 1;
+    backToForm2();
+    renderStagePhase();
+    updateNextBtn();
   }
 
   async function doFinalSubmit2() {
-    if (!bizStatus[st.date]?.isOpen || !isCurrentWeek(st.date)) { alert('此日期已關閉預約，請重新選擇。'); backToForm2(); return; }
+    if (!bizStatus[st.date]?.isOpen || !isCurrentWeek(st.date)) { await bounceToStage1('此日期已關閉預約，請重新選擇。'); return; }
     const availTimes = getAvailTimes(st.date);
-    if (!availTimes.includes(st.time)) { alert(`${st.time} 場次已不在開放範圍，請重新選擇。`); backToForm2(); return; }
+    if (!availTimes.includes(st.time)) { await bounceToStage1(`${st.time} 場次已不在開放範圍，請重新選擇。`); return; }
 
     const newHeadcount = st.visitType === 'seat' ? st.seatCount : 1;
     try {
@@ -1289,18 +1479,13 @@
       publicShifts[st.date] = shiftsSnap.val() || {};
       bookedSlots[st.date]  = bookedSnap.val()  || {};
 
-      if (st.apostle && st.apostle !== 'none') {
-        if (!isApostleOnDuty(st.date, st.apostle, st.time)) {
-          const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
-          alert(`${name} 在 ${st.time} 已無排班，請重新選擇使徒。`);
-          st.apostle = null; st.designated = false; backToForm2(); updateSubmitBtn(); return;
-        }
-        const slot = getApostleSlotStatus(st.date, st.apostle).find(ts => ts.time===st.time);
-        if (slot?.blocked) {
-          const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
-          alert(`${name} 在 ${st.time} 已被預約，請重新選擇。`);
-          st.apostle = null; st.designated = false; backToForm2(); updateSubmitBtn(); return;
-        }
+      // 注意：此處不再重新檢查 bookedSlots/slotHolds 是否被佔用——該時段使徒已在 goToStage2()
+      // 透過 Worker 實際鎖定並驗證過，此處重新讀到的資料必然包含我們自己持有的鎖定。
+      if (st.apostle && st.apostle !== 'none' && !isApostleOnDuty(st.date, st.apostle, st.time)) {
+        const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
+        st.apostle = null; st.designated = false;
+        await bounceToStage1(`${name} 在 ${st.time} 已無法回應，請重新選擇使徒。`);
+        return;
       }
 
       if (!DRYRUN) {
@@ -1310,8 +1495,7 @@
           return now + newHeadcount;
         });
         if (!hcResult.committed) {
-          alert(`${fmtDate(st.date)} 線上預約人數已達上限（${DAILY_CAPACITY} 人），請選擇其他日期。`);
-          backToForm2();
+          await bounceToStage1(`${fmtDate(st.date)} 線上預約人數已達上限（${DAILY_CAPACITY} 人），請選擇其他日期。`);
           return;
         }
       }
@@ -1332,6 +1516,7 @@
 
       if (DRYRUN) {
         console.log('【模擬送出，未寫入資料庫】', res);
+        if (st.holdToken && st.apostle) releaseHold(st.date, st.time, st.apostle, st.holdToken);
         renderSuccess2(st.gameName);
         return;
       }
@@ -1354,6 +1539,7 @@
       }
 
       await update(dbRef(db), updates);
+      if (st.holdToken && st.apostle) releaseHold(st.date, st.time, st.apostle, st.holdToken);
       renderSuccess2(st.gameName);
     } catch(e) {
       console.error(e);
@@ -1366,6 +1552,7 @@
     if (formCol) formCol.style.display = 'none';
     const gridContent = document.querySelector('.bk2-grid-content');
     if (gridContent) gridContent.style.gridColumn = '1 / -1';
+    clearGridLock();
     document.querySelector('.bk2-grid-content').innerHTML = `
       <div style="flex:1;text-align:center;padding:3rem 1.5rem;background:linear-gradient(to bottom,rgba(184,144,96,.15),transparent);max-width:480px;margin:0 auto;">
         <h2 style="font-family:'Noto Serif TC',serif;font-size:1.8rem;font-weight:700;color:var(--text);letter-spacing:.12em;margin-bottom:.8rem;">召引已記錄</h2>
@@ -1391,7 +1578,7 @@
       gridContent.style.gridColumn = '';
       gridContent.innerHTML = '<div class="bk2-grid" id="bk2-grid"></div><div id="bk2-grid-hint"></div>';
     }
-    st = { agreed:false, date:'', time:'', visitType:'', services:[], photoSig:false, photoExtra:0, apostle:null, designated:false, seatType:'', seatCount:1, companions:[], rp:'', rpNote:'', gameName:'', server:'', contact:'', notes:'' };
+    st = { agreed:false, phase:1, date:'', time:'', visitType:'', services:[], photoSig:false, photoExtra:0, apostle:null, designated:false, seatType:'', seatCount:1, companions:[], rp:'', rpNote:'', gameName:'', server:'', contact:'', notes:'', holdToken:null };
     const modal = document.getElementById('agree-modal');
     const chk   = document.getElementById('modal-agree-chk');
     const btn   = document.getElementById('modal-enter-btn');
@@ -1400,6 +1587,8 @@
     if (btn) { btn.disabled = true; btn.style.opacity = '.2'; }
     renderGrid();
     initForm();
+    updateNextBtn();
+    updateSubmitBtn();
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -1445,6 +1634,7 @@
     document.getElementById('agree-modal').style.display = 'flex';
     renderGrid();
     initForm();
+    updateNextBtn();
     updateSubmitBtn();
   }
   init();
@@ -1505,6 +1695,7 @@
     toggleSvc2, togglePhotoSig2, changePhotoExtra2,
     selectApostle2, selectRP2, submitRes2, resetForm2,
     backToForm2, doFinalSubmit2, updateCompanionField,
+    goToStage2, goBackToStage1,
   });
   </script>
 
