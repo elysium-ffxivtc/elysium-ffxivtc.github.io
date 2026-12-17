@@ -466,6 +466,7 @@
 
   const PREVIEW = location.search.includes('preview');
   const DRYRUN  = location.search.includes('dryrun');
+  const VIP     = location.search.includes('vip');
 
   // ─────────────────────────────────────────────────────────────
   //  資料
@@ -496,7 +497,7 @@
   const VISIT_TYPES = [
     { id: 'ritual', label: '儀式預約', desc: '進行召引等儀式服務。' },
     { id: 'seat',   label: '席位預約', desc: '僅預留席位入場，感受禮堂氛圍。' },
-    { id: 'priest', label: '司祭留席', desc: '承司祭之邀，得以入堂的會眾。', special: true },
+    { id: 'priest', label: '司祭留席', desc: '承司祭之邀，得以入堂的會眾。', special: true, disabled: true },
   ];
 
   const SEAT_TYPES = [
@@ -885,7 +886,7 @@
     const locked = !(st.date && st.time);
     el.innerHTML = locked
       ? `<p style="font-size:12px;color:var(--dim);line-height:1.9;">請先選擇日期與場次</p>`
-      : VISIT_TYPES.map(o => {
+      : VISIT_TYPES.filter(o => !o.disabled || VIP).map(o => {
           const sel = st.visitType === o.id;
           return `<div class="bk2-rp-row${sel?' sel':''}${o.special?' bk2-rp-row-special':''}" onclick="selectVisitType2('${o.id}')">
             <div class="bk2-rp-label">${o.label}</div>
