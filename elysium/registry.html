@@ -564,8 +564,9 @@
   // ─────────────────────────────────────────────────────────────
   //  排班邏輯
   // ─────────────────────────────────────────────────────────────
+  function staffSlotOf(time) { return time.endsWith(':30') ? time.slice(0, 2) + ':00' : time; }
   function isSlotStaffed(dateStr, time) {
-    const uids = Object.keys(publicShifts[dateStr]?.[sKey(time)] || {});
+    const uids = Object.keys(publicShifts[dateStr]?.[sKey(staffSlotOf(time))] || {});
     const hasJinghuo   = uids.some(uid => ALL_APOSTLES[uid]?.name === '靜火');
     const pilgrimCount = uids.filter(uid => ALL_APOSTLES[uid]?.tag === '引路人').length;
     const apostleCount = uids.filter(uid => ALL_APOSTLES[uid]?.tag === '食罪' || ALL_APOSTLES[uid]?.tag === '妖異').length;
@@ -584,7 +585,7 @@
   function getApostleBookableTimes(dateStr, uid) {
     if (APOSTLES.find(a => a.uid === uid)?.bookable === false) return [];
     const shiftsForDate = publicShifts[dateStr]; if (!shiftsForDate) return [];
-    return TIME_SLOTS.filter(t => !!shiftsForDate[sKey(t)]?.[uid]);
+    return TIME_SLOTS.filter(t => !!shiftsForDate[sKey(staffSlotOf(t))]?.[uid]);
   }
   function isApostleOnDuty(dateStr, uid, time) { return getApostleBookableTimes(dateStr, uid).includes(time); }
   function hasAvailableApostle(dateStr, time) {
