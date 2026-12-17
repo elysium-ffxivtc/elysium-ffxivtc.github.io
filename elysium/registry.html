@@ -243,7 +243,8 @@
     }
     .bk2-svc-row:first-of-type { border-top: 1px solid var(--border); }
     .bk2-svc-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--gold); transform: scaleY(0); transform-origin: center; transition: transform .2s; }
-    .bk2-svc-row.sel::before { transform: scaleY(1); }
+    .bk2-svc-row.sel::before { transform: scaleY(1); width: 3px; }
+    .bk2-svc-row.sel { background: rgba(184,144,96,.09); box-shadow: inset 0 0 0 1px rgba(184,144,96,.35); }
     .bk2-svc-row.locked { opacity: .35; cursor: url('image/arr-cursors/arr-small-forbidden.cur'), not-allowed; }
     .bk2-svc-name { font-family: 'Noto Serif TC', serif; font-size: .92rem; font-weight: 700; color: var(--text); letter-spacing: .05em; transition: color .18s; }
     .bk2-svc-row.sel .bk2-svc-name { color: var(--gold); }
@@ -258,7 +259,8 @@
     }
     .bk2-rp-row:first-of-type { border-top: 1px solid var(--border); }
     .bk2-rp-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--gold); transform: scaleY(0); transform-origin: center; transition: transform .2s; }
-    .bk2-rp-row.sel::before { transform: scaleY(1); }
+    .bk2-rp-row.sel::before { transform: scaleY(1); width: 3px; }
+    .bk2-rp-row.sel { background: rgba(184,144,96,.09); box-shadow: inset 0 0 0 1px rgba(184,144,96,.35); }
     .bk2-rp-label { font-family: 'Noto Serif TC', serif; font-size: .9rem; font-weight: 700; color: var(--text); letter-spacing: .05em; transition: color .18s; white-space: nowrap; flex-shrink: 0; }
     .bk2-rp-row.sel .bk2-rp-label { color: var(--gold); }
     .bk2-rp-desc  { font-size: 12px; color: var(--dim); line-height: 1.65; }
@@ -298,6 +300,15 @@
     }
     .bk2-photosig-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
     .bk2-photosig.on .bk2-photosig-bar { transform: scaleX(1); }
+
+    /* Review (confirm content) */
+    .bk2-review-box { border-top: 1px solid var(--border); }
+    .bk2-review-row {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+      padding: .7rem 0; border-bottom: 1px solid var(--border);
+    }
+    .bk2-review-lbl { font-size: 12px; color: var(--dim); white-space: nowrap; flex-shrink: 0; padding-top: 1px; }
+    .bk2-review-val { font-size: 13px; color: var(--text); text-align: right; line-height: 1.6; }
 
     /* Submit */
     .bk2-submit-btn {
@@ -454,6 +465,7 @@
   function photoUrl(photo) { return CDN + String(photo||'').replace(/^image\/(?!members\/)/, 'image/members/'); }
 
   const PREVIEW = location.search.includes('preview');
+  const DRYRUN  = location.search.includes('dryrun');
 
   // ─────────────────────────────────────────────────────────────
   //  資料
@@ -503,7 +515,7 @@
     visitType: '',
     services: [], photoSig: false, photoExtra: 0,
     apostle: null, designated: false,
-    seatType: '', seatCount: 1,
+    seatType: '', seatCount: 1, companions: [],
     rp: '', rpNote: '',
     gameName: '', server: '', contact: '', notes: '',
   };
@@ -802,6 +814,7 @@
                 style="width:28px;height:28px;border:1px solid var(--border);background:none;border-radius:4px;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;font-size:15px;line-height:1;color:var(--dim);padding:0;">＋</button>
             </div>
           </div>
+          <div id="bk2-companions"></div>
           <div style="font-size:12px;color:var(--dim);line-height:1.8;margin-top:.9rem;">入堂花環費 20,000 Gil／人</div>
           <div id="bk2-seat-cost"></div>
         </div>
@@ -900,6 +913,42 @@
     }).join('');
   }
 
+  function syncCompanionsLength() {
+    const need = Math.max(0, st.seatCount - 1);
+    while (st.companions.length < need) st.companions.push({ gameName: '', server: '' });
+    st.companions.length = need;
+  }
+
+  function updateCompanions() {
+    const el = document.getElementById('bk2-companions');
+    if (!el) return;
+    syncCompanionsLength();
+    if (!st.companions.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `
+      <div style="margin-top:1.2rem;">
+        <div class="bk2-flbl">同行者資訊<span class="req">*</span></div>
+        <div style="font-size:11px;color:var(--dim);line-height:1.7;margin-bottom:.6rem;">請填寫除本人外，其餘同行者的遊戲角色名稱與所在World</div>
+        ${st.companions.map((c, i) => `
+          <div style="margin-bottom:.6rem;">
+            <div style="font-size:11px;color:var(--dim);margin-bottom:.3rem;">同行者 ${i+1}</div>
+            <div style="display:flex;gap:.5rem;">
+              <input type="text" class="bk2-select" placeholder="遊戲角色名稱"
+                value="${escH(c.gameName)}" oninput="updateCompanionField(${i},'gameName',this.value)" style="flex:1.3;min-width:0;">
+              <select class="bk2-select" onchange="updateCompanionField(${i},'server',this.value)" style="flex:1;min-width:0;">
+                <option value="">所在World</option>
+                ${SERVERS.map(s => `<option value="${s}"${c.server===s?' selected':''}>${s}</option>`).join('')}
+              </select>
+            </div>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  function updateCompanionField(i, field, value) {
+    if (!st.companions[i]) return;
+    st.companions[i][field] = value;
+    updateSubmitBtn();
+  }
+
   function updateTimes() {
     const el = document.getElementById('bk2-times');
     if (!el) return;
@@ -939,6 +988,12 @@
         </div>
         <div class="bk2-svc-price">${svcPrice(s.id).toLocaleString()} Gil</div>
       </div>
+      ${s.id==='nomen30' && sel && st.apostle
+        ? `<div class="bk2-photosig on" style="cursor:default;">
+            <div class="bk2-photosig-bar"></div>
+            <span style="font-size:12.5px;color:var(--gold);">已選使徒</span>
+            <span style="font-size:12.5px;color:var(--text);">${escH(st.apostle==='none' ? '不指定' : (APOSTLES.find(a=>a.uid===st.apostle)?.name||''))}</span>
+          </div>` : ''}
       ${s.id==='photo' && sel
         ? `${sigAvailable() ? `<div class="bk2-photosig${st.photoSig?' on':''}" onclick="togglePhotoSig2()">
             <div class="bk2-photosig-bar"></div>
@@ -1014,7 +1069,8 @@
       const apostleOk = canDesig ? !!st.apostle : true;
       ok = ok && st.services.length > 0 && apostleOk;
     } else if (st.visitType === 'seat') {
-      ok = ok && st.seatCount > 0 && !!st.seatType;
+      const companionsOk = st.companions.every(c => c.gameName.trim() && c.server);
+      ok = ok && st.seatCount > 0 && !!st.seatType && companionsOk;
     }
     btn.disabled = !ok;
   }
@@ -1128,6 +1184,7 @@
     updateVisitSections();
     updateSeatOpts();
     updateSeatCost();
+    updateCompanions();
     renderGrid();
     updateSubmitBtn();
   }
@@ -1143,13 +1200,14 @@
     const val = document.getElementById('bk2-seatcount-val');
     if (val) val.textContent = st.seatCount;
     updateSeatCost();
+    updateCompanions();
     updateSubmitBtn();
   }
 
   // ─────────────────────────────────────────────────────────────
   //  Submit
   // ─────────────────────────────────────────────────────────────
-  async function submitRes2() {
+  function submitRes2() {
     st.rpNote   = document.getElementById('inp-rpnote')?.value || '';
     st.gameName = document.getElementById('inp-game')?.value?.trim() || '';
     st.server   = document.getElementById('inp-server')?.value || '';
@@ -1161,9 +1219,66 @@
       return;
     }
 
-    if (!bizStatus[st.date]?.isOpen || !isCurrentWeek(st.date)) { alert('此日期已關閉預約，請重新選擇。'); return; }
+    renderReview2();
+  }
+
+  function reviewRowHtml(label, value) {
+    if (!value) return '';
+    return `<div class="bk2-review-row"><span class="bk2-review-lbl">${label}</span><span class="bk2-review-val">${value}</span></div>`;
+  }
+
+  function renderReview2() {
+    const visitLabel = VISIT_TYPES.find(v => v.id === st.visitType)?.label || '';
+    const apostleName = st.apostle === 'none' ? '不指定'
+      : st.apostle ? (APOSTLES.find(a => a.uid === st.apostle)?.name || '') : '';
+    const svcNames = st.services.map(sid => SERVICES.find(s => s.id === sid)?.name).filter(Boolean);
+    if (st.photoSig) svcNames.push('簽名拍立得加購');
+    if (st.photoExtra > 0) svcNames.push(`多人合影 × ${st.photoExtra}`);
+    const seatName = SEAT_TYPES.find(s => s.id === st.seatType)?.name || '';
+    const rpLabel = RP_OPTS.find(r => r.id === st.rp)?.label || '';
+
+    const formCol = document.querySelector('.bk2-form-col');
+    if (formCol) formCol.style.display = 'none';
+    const gridContent = document.querySelector('.bk2-grid-content');
+    if (gridContent) gridContent.style.gridColumn = '1 / -1';
+    document.querySelector('.bk2-grid-content').innerHTML = `
+      <div style="flex:1;padding:2.5rem 1.5rem;max-width:480px;margin:0 auto;">
+        <h2 style="font-family:'Noto Serif TC',serif;font-size:1.5rem;font-weight:700;color:var(--text);letter-spacing:.1em;margin-bottom:.3rem;text-align:center;">請確認預約內容</h2>
+        <p style="font-size:12px;color:var(--dim);text-align:center;margin-bottom:1.6rem;">送出後將無法自行修改，請確認以下資訊無誤</p>
+        <div class="bk2-review-box">
+          ${reviewRowHtml('日期場次', `${fmtDate(st.date)}　${st.time}`)}
+          ${reviewRowHtml('來訪形式', visitLabel)}
+          ${st.visitType === 'seat' ? reviewRowHtml('席位類型', seatName) : ''}
+          ${st.visitType === 'seat' ? reviewRowHtml('人數', `${st.seatCount} 人`) : ''}
+          ${st.visitType === 'seat' && st.companions.length ? reviewRowHtml('同行者', st.companions.map(c => `${escH(c.gameName)}（${escH(c.server)}）`).join('<br>')) : ''}
+          ${svcNames.length ? reviewRowHtml('服務內容', svcNames.join('、')) : ''}
+          ${apostleName ? reviewRowHtml('指定使徒', apostleName) : ''}
+          ${reviewRowHtml('RP 程度', rpLabel)}
+          ${st.rpNote ? reviewRowHtml('備註', escH(st.rpNote).replace(/\n/g,'<br>')) : ''}
+          ${reviewRowHtml('遊戲角色名稱', escH(st.gameName))}
+          ${reviewRowHtml('所在World', escH(st.server))}
+          ${reviewRowHtml('Discord ID', escH(st.contact))}
+          ${st.notes ? reviewRowHtml('其他備註', escH(st.notes).replace(/\n/g,'<br>')) : ''}
+          <div class="bk2-review-row"><span class="bk2-review-lbl">費用合計</span><span class="bk2-review-val" style="color:var(--gold);font-weight:700;">${calcTotal().toLocaleString()} Gil</span></div>
+        </div>
+        <button onclick="doFinalSubmit2()" class="bk2-submit-btn" style="margin-top:1.5rem;">確認無誤，送出</button>
+        <button onclick="backToForm2()" style="display:block;width:100%;margin-top:.6rem;padding:.7rem;background:transparent;border:1px solid var(--border);color:var(--dim);font-family:'Noto Serif TC',serif;font-size:13px;letter-spacing:.1em;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;transition:all .2s;">返回修改</button>
+      </div>`;
+  }
+
+  function backToForm2() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const formCol = document.querySelector('.bk2-form-col');
+    if (formCol) formCol.style.display = '';
+    const gridContent = document.querySelector('.bk2-grid-content');
+    if (gridContent) gridContent.style.gridColumn = '';
+    renderGrid();
+  }
+
+  async function doFinalSubmit2() {
+    if (!bizStatus[st.date]?.isOpen || !isCurrentWeek(st.date)) { alert('此日期已關閉預約，請重新選擇。'); backToForm2(); return; }
     const availTimes = getAvailTimes(st.date);
-    if (!availTimes.includes(st.time)) { alert(`${st.time} 場次已不在開放範圍，請重新選擇。`); return; }
+    if (!availTimes.includes(st.time)) { alert(`${st.time} 場次已不在開放範圍，請重新選擇。`); backToForm2(); return; }
 
     const newHeadcount = st.visitType === 'seat' ? st.seatCount : 1;
     try {
@@ -1177,24 +1292,27 @@
         if (!isApostleOnDuty(st.date, st.apostle, st.time)) {
           const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
           alert(`${name} 在 ${st.time} 已無排班，請重新選擇使徒。`);
-          st.apostle = null; st.designated = false; renderGrid(); updateSubmitBtn(); return;
+          st.apostle = null; st.designated = false; backToForm2(); updateSubmitBtn(); return;
         }
         const slot = getApostleSlotStatus(st.date, st.apostle).find(ts => ts.time===st.time);
         if (slot?.blocked) {
           const name = APOSTLES.find(a => a.uid===st.apostle)?.name || '該使徒';
           alert(`${name} 在 ${st.time} 已被預約，請重新選擇。`);
-          st.apostle = null; st.designated = false; renderGrid(); updateSubmitBtn(); return;
+          st.apostle = null; st.designated = false; backToForm2(); updateSubmitBtn(); return;
         }
       }
 
-      const hcResult = await runTransaction(dbRef(db, `dailyHeadcount/${st.date}`), cur => {
-        const now = cur || 0;
-        if (now + newHeadcount > DAILY_CAPACITY) return;
-        return now + newHeadcount;
-      });
-      if (!hcResult.committed) {
-        alert(`${fmtDate(st.date)} 線上預約人數已達上限（${DAILY_CAPACITY} 人），請選擇其他日期。`);
-        return;
+      if (!DRYRUN) {
+        const hcResult = await runTransaction(dbRef(db, `dailyHeadcount/${st.date}`), cur => {
+          const now = cur || 0;
+          if (now + newHeadcount > DAILY_CAPACITY) return;
+          return now + newHeadcount;
+        });
+        if (!hcResult.committed) {
+          alert(`${fmtDate(st.date)} 線上預約人數已達上限（${DAILY_CAPACITY} 人），請選擇其他日期。`);
+          backToForm2();
+          return;
+        }
       }
 
       const key = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1205,10 +1323,18 @@
         designated: st.designated, apostle: st.apostle,
         seatType: st.visitType === 'seat' ? st.seatType : null,
         seatCount: st.visitType === 'seat' ? st.seatCount : null,
+        companions: st.visitType === 'seat' ? st.companions.map(c => ({ gameName: c.gameName, server: c.server })) : null,
         rp: st.rp, rpNote: st.rpNote,
         gameName: st.gameName, server: st.server, contact: st.contact, notes: st.notes,
         total: calcTotal(), status: 'new', createdAt: new Date().toISOString(),
       };
+
+      if (DRYRUN) {
+        console.log('【模擬送出，未寫入資料庫】', res);
+        renderSuccess2(st.gameName);
+        return;
+      }
+
       const updates = { [`reservations/${key}`]: res };
       if (st.apostle && st.apostle !== 'none') {
         updates[`bookedSlots/${st.date}/${sKey(st.time)}/${st.apostle}`] = true;
@@ -1245,10 +1371,10 @@
         <div style="width:40px;height:1px;background:linear-gradient(to right,transparent,rgba(0,0,0,.2),transparent);margin:1rem auto;"></div>
         <p style="font-size:13px;color:var(--dim);line-height:2.5;text-align:center;">
           徬徨的靈魂啊，前來尋求理解的追尋者。<br>
-          毋須憂慮，你的請求已傳達至安息地。<br><br>
+          毋須憂慮，汝的請求已傳達至安息地。<br><br>
           請加入 Elysium 的 Discord 伺服器，<br>
           等待司祭確認本次召引結果。<br><br>
-          在回應到來之前，願你得以片刻安歇。
+          在回應到來之前，願汝得以片刻安歇。
         </p>
         <a href="https://discord.gg/QjayVSyyrC" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;width:100%;max-width:240px;padding:.75rem;background:var(--text);color:#fff;text-decoration:none;font-family:'Noto Serif TC',serif;font-size:13px;letter-spacing:.15em;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;font-weight:500;margin-top:1.5rem;">加入 Discord 伺服器</a><br>
         <button onclick="resetForm2()" style="display:block;max-width:240px;margin:.8rem auto 0;padding:.7rem;background:transparent;border:1px solid var(--border);color:var(--dim);font-family:'Noto Serif TC',serif;font-size:13px;letter-spacing:.1em;cursor: url('image/arr-cursors/arr-small-link.cur'), pointer;transition:all .2s;width:100%;">再次預約</button>
@@ -1264,7 +1390,7 @@
       gridContent.style.gridColumn = '';
       gridContent.innerHTML = '<div class="bk2-grid" id="bk2-grid"></div><div id="bk2-grid-hint"></div>';
     }
-    st = { agreed:false, date:'', time:'', visitType:'', services:[], photoSig:false, photoExtra:0, apostle:null, designated:false, seatType:'', seatCount:1, rp:'', rpNote:'', gameName:'', server:'', contact:'', notes:'' };
+    st = { agreed:false, date:'', time:'', visitType:'', services:[], photoSig:false, photoExtra:0, apostle:null, designated:false, seatType:'', seatCount:1, companions:[], rp:'', rpNote:'', gameName:'', server:'', contact:'', notes:'' };
     const modal = document.getElementById('agree-modal');
     const chk   = document.getElementById('modal-agree-chk');
     const btn   = document.getElementById('modal-enter-btn');
@@ -1377,6 +1503,7 @@
     selectDate2, selectTime2, selectVisitType2, selectSeatType2, changeSeatCount2,
     toggleSvc2, togglePhotoSig2, changePhotoExtra2,
     selectApostle2, selectRP2, submitRes2, resetForm2,
+    backToForm2, doFinalSubmit2, updateCompanionField,
   });
   </script>
 

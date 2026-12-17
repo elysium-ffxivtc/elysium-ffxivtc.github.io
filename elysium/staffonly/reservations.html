@@ -249,6 +249,11 @@ function apostleName(uid) {
   return apostles[uid]?.name || uid;
 }
 
+function companionsNote(r) {
+  if (!r.companions || !r.companions.length) return '';
+  return '同行者：' + r.companions.map(c => `${c.gameName}（${c.server}）`).join('、');
+}
+
 function render() {
   const list = document.getElementById('res-list');
   const entries = Object.entries(reservations)
@@ -297,8 +302,9 @@ function render() {
         <div class="res-col">${col4}</div>
         <div class="res-col">${col5}</div>
       </div>
-      ${(r.rpNote || r.notes) ? `
+      ${(r.rpNote || r.notes || (r.companions && r.companions.length)) ? `
         <div class="res-divider-sparkle"><span class="res-divider-sparkle-icon">✦</span></div>
+        ${(r.companions && r.companions.length) ? `<div class="res-note"><div class="res-note-label">同行者</div><div class="res-note-body">${r.companions.map(c => `${esc(c.gameName)}（${esc(c.server)}）`).join('、')}</div></div>` : ''}
         ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div></div>` : ''}
         ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div></div>`  : ''}
       ` : ''}
@@ -363,7 +369,7 @@ async function syncVisit(id) {
     total: r.total || 0,
     pointsEarned,
     pointMultiplier: 1,
-    notes: [r.rpNote, r.notes].filter(Boolean).join('\n'),
+    notes: [r.rpNote, r.notes, companionsNote(r)].filter(Boolean).join('\n'),
     createdAt: r.createdAt || new Date().toISOString(),
   };
   await update(dbRef(db), { [`visits/${visitId}`]: v });
