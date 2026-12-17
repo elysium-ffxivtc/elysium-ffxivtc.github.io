@@ -446,7 +446,7 @@
     appId:             "1:430177597593:web:7598eaf6e5e6264dc82008"
   });
   const db = getDatabase(app);
-  const TIME_SLOTS = ['22:00', '23:00', '00:00'];
+  const TIME_SLOTS = ['22:00', '22:30', '23:00', '23:30', '00:00', '00:30'];
   const DAILY_CAPACITY = 40;
   function sKey(t) { return t.replace(':', ''); }
   function sanitizeKey(s) { return String(s||'').trim().replace(/[.#$/\[\]]/g, '_'); }
@@ -573,7 +573,7 @@
   }
   function slotDateTime(dateStr, time) {
     const d = new Date(dateStr + 'T' + time + ':00');
-    if (time === '00:00') d.setDate(d.getDate() + 1);
+    if (time === '00:00' || time === '00:30') d.setDate(d.getDate() + 1);
     return d;
   }
   function getAvailTimes(dateStr) {
@@ -920,18 +920,21 @@
     `;
   }
 
+  function photoOpenToday() { return bizStatus[st.date]?.photoOpen !== false; }
+
   function updateSvcCards() {
     const el = document.getElementById('bk2-svc-cards');
     if (!el) return;
     el.innerHTML = SERVICES.map(s => {
-      const sel    = st.services.includes(s.id);
+      const sel         = st.services.includes(s.id);
+      const photoClosed = s.id === 'photo' && !photoOpenToday();
       const locked = (s.id === 'nomen30' && (!st.date || !st.time))
-                  || (s.id === 'photo'   && !st.services.includes('nomen30'));
+                  || (s.id === 'photo'   && (!st.services.includes('nomen30') || photoClosed));
       return `<div class="bk2-svc-row${sel?' sel':''}${locked?' locked':''}"
         onclick="${locked ? '' : `toggleSvc2('${s.id}')`}">
         <div style="flex:1;min-width:0;">
           <div class="bk2-svc-name">${s.name}</div>
-          <div class="bk2-svc-desc-sm">${s.desc.split('\n')[0]}</div>
+          <div class="bk2-svc-desc-sm">${photoClosed ? '本日不開放交名留影' : s.desc.split('\n')[0]}</div>
         </div>
         <div class="bk2-svc-price">${svcPrice(s.id).toLocaleString()} Gil</div>
       </div>
