@@ -86,6 +86,22 @@
     .empty-hint { font-size: 13px; color: var(--dim); padding: 1.5rem 0; text-align: center; }
     .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: .5rem 1.2rem; font-size: 13px; z-index: 9999; pointer-events: none; transition: opacity .35s; white-space: nowrap; }
 
+    .edit-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 500; display: none; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 2.5rem 1rem; }
+    .edit-overlay.open { display: flex; }
+    .edit-box { background: var(--card); width: 100%; max-width: 560px; padding: 1.6rem 1.8rem 1.8rem; }
+    .edit-title { font-family: 'Noto Serif TC', serif; font-size: 1.15rem; color: var(--gold); letter-spacing: .1em; margin-bottom: 1.1rem; }
+    .edit-lbl { font-size: 12px; color: var(--dim); margin: .9rem 0 .35rem; }
+    .edit-lbl:first-of-type { margin-top: 0; }
+    .edit-input, .edit-select, .edit-textarea { width: 100%; padding: .5rem .6rem; border: 1px solid var(--border); background: #fff; color: var(--text); font-family: inherit; font-size: 13px; }
+    .edit-textarea { resize: vertical; min-height: 56px; }
+    .edit-row2 { display: flex; gap: .6rem; }
+    .edit-row2 > * { flex: 1; min-width: 0; }
+    .edit-chk-row { display: flex; align-items: center; gap: .5rem; font-size: 13px; margin-top: .4rem; }
+    .edit-companion { display: flex; gap: .5rem; margin-top: .4rem; }
+    .edit-total { font-family: 'Noto Serif TC', serif; font-size: 1.1rem; color: var(--gold); text-align: right; margin-top: .9rem; }
+    .edit-actions { display: flex; gap: .6rem; margin-top: 1.3rem; }
+    .edit-actions .btn { flex: 1; padding: .6rem; text-align: center; }
+
     .auth-overlay { position: fixed; inset: 0; background: var(--bg); z-index: 9999; display: flex; align-items: center; justify-content: center; }
     .auth-box { text-align: center; width: 340px; padding: 2rem; }
     .auth-logo { font-family: 'Noto Serif TC', serif; font-size: 2.2rem; color: var(--gold); letter-spacing: .25em; margin-bottom: .4rem; }
@@ -117,6 +133,10 @@
     </div>
   </div>
   <div id="res-list"></div>
+</div>
+
+<div id="edit-overlay" class="edit-overlay">
+  <div class="edit-box" id="edit-box"></div>
 </div>
 
 <div id="auth-overlay" class="auth-overlay">
@@ -254,6 +274,248 @@ function companionsNote(r) {
   return '同行者：' + r.companions.map(c => `${c.gameName}（${c.server}）`).join('、');
 }
 
+// ─────────────────────────────────────────────────────────────
+//  編輯預約
+// ─────────────────────────────────────────────────────────────
+const EDIT_TIME_SLOTS = ['22:00', '22:30', '23:00', '23:30', '00:00', '00:30'];
+const EDIT_SERVERS    = ['伊弗利特', '迦樓羅', '利維坦', '鳳凰', '奧汀', '巴哈姆特', '泰坦'];
+const EDIT_SEAT_TYPES = [{ id: 'sin', name: '棲願之間（食罪席）' }, { id: 'grudge', name: '執念迴廊（妖異席）' }];
+const EDIT_SERVICES   = [{ id: 'nomen30', name: '顯名儀' }, { id: 'photo', name: '交名留影' }];
+const EDIT_RP_OPTS    = [{ id: 'heavy', name: '重 RP' }, { id: 'medium', name: '中 RP' }, { id: 'light', name: '輕 RP' }, { id: 'none', name: '無 RP' }];
+
+let editId = null;
+let ed = null;
+
+function nomenPrice(apostleUid) {
+  const a = apostles[apostleUid];
+  return a && a.rank === 'intern' ? 150000 : 200000;
+}
+function editSvcPrice(sid, apostleUid) {
+  if (sid === 'nomen30') return nomenPrice(apostleUid);
+  if (sid === 'photo') return 100000;
+  return 0;
+}
+function calcEditTotal() {
+  if (ed.visitType === 'priest') return 0;
+  if (ed.visitType === 'seat') return (ed.seatCount || 0) * 20000;
+  let total = ed.services.reduce((t, sid) => t + editSvcPrice(sid, ed.apostle), 0);
+  if (ed.services.includes('photo')) {
+    if (ed.photoSig) total += 20000;
+    total += (ed.photoExtra || 0) * 20000;
+  }
+  return total;
+}
+
+function openEditModal(id) {
+  const r = reservations[id];
+  if (!r) return;
+  editId = id;
+  ed = {
+    date: r.date || '', time: r.time || '', visitType: r.visitType || 'ritual',
+    services: [...(r.services || [])], photoSig: !!r.photoSig, photoExtra: r.photoExtra || 0,
+    apostle: r.apostle || null,
+    seatType: r.seatType || '', seatCount: r.seatCount || 1,
+    companions: (r.companions || []).map(c => ({ ...c })),
+    rp: r.rp || '', rpNote: r.rpNote || '',
+    gameName: r.gameName || '', server: r.server || '', contact: r.contact || '', notes: r.notes || '',
+  };
+  renderEditForm();
+  document.getElementById('edit-overlay').classList.add('open');
+}
+
+function closeEditModal() {
+  document.getElementById('edit-overlay').classList.remove('open');
+  editId = null; ed = null;
+}
+
+function editSetVisitType(v) {
+  ed.visitType = v;
+  renderEditForm();
+}
+function editToggleService(sid) {
+  const i = ed.services.indexOf(sid);
+  if (i >= 0) ed.services.splice(i, 1); else ed.services.push(sid);
+  renderEditForm();
+}
+function editSetApostle(v) { ed.apostle = v || null; renderEditForm(); }
+function editSetSeatType(v) { ed.seatType = v; renderEditForm(); }
+function editChangeSeatCount(d) {
+  ed.seatCount = Math.max(1, Math.min(10, ed.seatCount + d));
+  const need = Math.max(0, ed.seatCount - 1);
+  while (ed.companions.length < need) ed.companions.push({ gameName: '', server: '' });
+  ed.companions.length = need;
+  renderEditForm();
+}
+function editChangePhotoExtra(d) {
+  ed.photoExtra = Math.max(0, Math.min(2, ed.photoExtra + d));
+  renderEditForm();
+}
+function editTogglePhotoSig() { ed.photoSig = !ed.photoSig; renderEditForm(); }
+function editSetDate(v) { ed.date = v; }
+function editSetTime(v) { ed.time = v; }
+function editSetRP(v) { ed.rp = v; }
+function editSetRpNote(v) { ed.rpNote = v; }
+function editSetGameName(v) { ed.gameName = v; }
+function editSetServer(v) { ed.server = v; }
+function editSetContact(v) { ed.contact = v; }
+function editSetNotes(v) { ed.notes = v; }
+function editSetCompanionName(i, v) { if (ed.companions[i]) ed.companions[i].gameName = v; }
+function editSetCompanionServer(i, v) { if (ed.companions[i]) ed.companions[i].server = v; }
+
+function renderEditForm() {
+  const box = document.getElementById('edit-box');
+  if (!box || !ed) return;
+  const activeApostles = Object.entries(apostles)
+    .filter(([uid, a]) => a.active !== false && a.tag !== '銀紗使' && a.tag !== '引路人')
+    .sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
+
+  const visitSection = ed.visitType === 'seat'
+    ? `
+      <div class="edit-lbl">座席類型</div>
+      <select class="edit-select" onchange="editSetSeatType(this.value)">
+        <option value="">請選擇</option>
+        ${EDIT_SEAT_TYPES.map(s => `<option value="${s.id}"${ed.seatType===s.id?' selected':''}>${s.name}</option>`).join('')}
+      </select>
+      <div class="edit-lbl">人數</div>
+      <div style="display:flex;align-items:center;gap:.6rem;">
+        <button class="btn btn-outline btn-sm" onclick="editChangeSeatCount(-1)">－</button>
+        <span style="font-size:14px;width:1.5rem;text-align:center;">${ed.seatCount}</span>
+        <button class="btn btn-outline btn-sm" onclick="editChangeSeatCount(1)">＋</button>
+      </div>
+      ${ed.companions.map((c, i) => `
+        <div class="edit-lbl">同行者 ${i+1}</div>
+        <div class="edit-companion">
+          <input type="text" class="edit-input" placeholder="遊戲角色名稱" value="${esc(c.gameName)}"
+            oninput="editSetCompanionName(${i},this.value)">
+          <select class="edit-select" onchange="editSetCompanionServer(${i},this.value)">
+            <option value="">所在World</option>
+            ${EDIT_SERVERS.map(s => `<option value="${s}"${c.server===s?' selected':''}>${s}</option>`).join('')}
+          </select>
+        </div>`).join('')}
+    `
+    : `
+      <div class="edit-lbl">服務內容</div>
+      ${EDIT_SERVICES.map(s => `
+        <div class="edit-chk-row">
+          <input type="checkbox" id="edit-svc-${s.id}" ${ed.services.includes(s.id)?'checked':''} onchange="editToggleService('${s.id}')">
+          <label for="edit-svc-${s.id}">${s.name}</label>
+        </div>`).join('')}
+      ${ed.services.includes('photo') ? `
+        <div class="edit-chk-row">
+          <input type="checkbox" id="edit-photosig" ${ed.photoSig?'checked':''} onchange="editTogglePhotoSig()">
+          <label for="edit-photosig">加選：簽名拍立得</label>
+        </div>
+        <div class="edit-chk-row">
+          <span>多人合影</span>
+          <button class="btn btn-outline btn-sm" onclick="editChangePhotoExtra(-1)">－</button>
+          <span style="width:1.2rem;text-align:center;">${ed.photoExtra}</span>
+          <button class="btn btn-outline btn-sm" onclick="editChangePhotoExtra(1)">＋</button>
+        </div>` : ''}
+      <div class="edit-lbl">指定使徒</div>
+      <select class="edit-select" onchange="editSetApostle(this.value)">
+        <option value="">尚未選擇</option>
+        <option value="none"${ed.apostle==='none'?' selected':''}>不指定</option>
+        ${activeApostles.map(([uid, a]) => `<option value="${uid}"${ed.apostle===uid?' selected':''}>${esc(a.name)}</option>`).join('')}
+      </select>
+    `;
+
+  box.innerHTML = `
+    <div class="edit-title">編輯預約</div>
+    <div class="edit-row2">
+      <div>
+        <div class="edit-lbl">日期</div>
+        <input type="date" class="edit-input" value="${ed.date}" onchange="editSetDate(this.value)">
+      </div>
+      <div>
+        <div class="edit-lbl">場次</div>
+        <select class="edit-select" onchange="editSetTime(this.value)">
+          ${EDIT_TIME_SLOTS.map(t => `<option value="${t}"${ed.time===t?' selected':''}>${t}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="edit-lbl">來訪形式</div>
+    <select class="edit-select" onchange="editSetVisitType(this.value)">
+      <option value="ritual"${ed.visitType==='ritual'?' selected':''}>儀式預約</option>
+      <option value="seat"${ed.visitType==='seat'?' selected':''}>席位預約</option>
+      <option value="priest"${ed.visitType==='priest'?' selected':''}>司祭留席</option>
+    </select>
+    ${visitSection}
+    <div class="edit-lbl">RP 程度</div>
+    <select class="edit-select" onchange="editSetRP(this.value)">
+      <option value="">請選擇</option>
+      ${EDIT_RP_OPTS.map(o => `<option value="${o.id}"${ed.rp===o.id?' selected':''}>${o.name}</option>`).join('')}
+    </select>
+    <div class="edit-lbl">備註</div>
+    <textarea class="edit-textarea" oninput="editSetRpNote(this.value)">${esc(ed.rpNote)}</textarea>
+    <div class="edit-row2">
+      <div>
+        <div class="edit-lbl">遊戲角色名稱</div>
+        <input type="text" class="edit-input" value="${esc(ed.gameName)}" oninput="editSetGameName(this.value)">
+      </div>
+      <div>
+        <div class="edit-lbl">所在World</div>
+        <select class="edit-select" onchange="editSetServer(this.value)">
+          <option value="">請選擇</option>
+          ${EDIT_SERVERS.map(s => `<option value="${s}"${ed.server===s?' selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="edit-lbl">Discord ID</div>
+    <input type="text" class="edit-input" value="${esc(ed.contact)}" oninput="editSetContact(this.value)">
+    <div class="edit-lbl">其他備註</div>
+    <textarea class="edit-textarea" oninput="editSetNotes(this.value)">${esc(ed.notes)}</textarea>
+    <div class="edit-total">費用合計　${calcEditTotal().toLocaleString()} Gil</div>
+    <div class="edit-actions">
+      <button class="btn btn-outline" onclick="closeEditModal()">取消</button>
+      <button class="btn btn-green" onclick="saveEdit()">儲存</button>
+    </div>`;
+}
+
+async function saveEdit() {
+  if (!editId || !ed) return;
+  const r = reservations[editId];
+  if (!r) return;
+
+  if (!ed.gameName.trim() || !ed.server || !ed.contact.trim()) {
+    alert('請填寫遊戲角色名稱、所在World、Discord ID'); return;
+  }
+  if (!ed.date || !ed.time) { alert('請選擇日期與場次'); return; }
+  if (ed.visitType === 'seat') {
+    if (!ed.seatType) { alert('請選擇座席類型'); return; }
+    if (ed.companions.some(c => !c.gameName.trim() || !c.server)) { alert('請完整填寫同行者資訊'); return; }
+  } else if (ed.services.length === 0) {
+    alert('請至少選擇一項服務'); return;
+  }
+
+  const updates = {
+    date: ed.date, time: ed.time, visitType: ed.visitType,
+    services: ed.visitType === 'seat' ? [] : [...ed.services],
+    photoSig: ed.visitType !== 'seat' && ed.services.includes('photo') ? ed.photoSig : false,
+    photoExtra: ed.visitType !== 'seat' && ed.services.includes('photo') ? ed.photoExtra : 0,
+    designated: ed.visitType !== 'seat' && !!ed.apostle && ed.apostle !== 'none',
+    apostle: ed.visitType === 'seat' ? null : ed.apostle,
+    seatType: ed.visitType === 'seat' ? ed.seatType : null,
+    seatCount: ed.visitType === 'seat' ? ed.seatCount : null,
+    companions: ed.visitType === 'seat' ? ed.companions.map(c => ({ gameName: c.gameName.trim(), server: c.server })) : null,
+    rp: ed.rp, rpNote: ed.rpNote,
+    gameName: ed.gameName.trim(), server: ed.server, contact: ed.contact.trim(), notes: ed.notes,
+    total: calcEditTotal(),
+    updatedAt: new Date().toISOString(), updatedBy: currentUser.displayName,
+  };
+
+  const dbUpdates = { [`reservations/${editId}`]: { ...r, ...updates } };
+  if (r.apostle && r.apostle !== 'none') {
+    dbUpdates[`bookedSlots/${r.date}/${sKey(r.time)}/${r.apostle}`] = null;
+  }
+  if (updates.apostle && updates.apostle !== 'none') {
+    dbUpdates[`bookedSlots/${updates.date}/${sKey(updates.time)}/${updates.apostle}`] = true;
+  }
+
+  await update(dbRef(db), dbUpdates);
+  closeEditModal();
+  showToast('已更新預約');
+}
+
 function render() {
   const list = document.getElementById('res-list');
   const entries = Object.entries(reservations)
@@ -310,6 +572,7 @@ function render() {
       ` : ''}
       ${status === 'new' ? `<div class="res-actions">
         <button class="btn btn-green btn-sm" onclick="markCompleted('${id}')">標記完成</button>
+        <button class="btn btn-outline btn-sm" onclick="openEditModal('${id}')">編輯</button>
         <button class="btn btn-danger btn-sm" onclick="cancelReservation('${id}')">取消</button>
       </div>` : ''}
       ${status === 'completed' ? `<div class="res-actions">
@@ -430,7 +693,13 @@ function showToast(msg) {
   setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 350); }, 2000);
 }
 
-Object.assign(window, { signInGoogle, doSignOut, setFilter, markCompleted, cancelReservation, toggleRegistryOpen, toggleNoShow });
+Object.assign(window, {
+  signInGoogle, doSignOut, setFilter, markCompleted, cancelReservation, toggleRegistryOpen, toggleNoShow,
+  openEditModal, closeEditModal, editSetVisitType, editToggleService, editSetApostle, editSetSeatType,
+  editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
+  editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
+  editSetCompanionName, editSetCompanionServer, saveEdit,
+});
 </script>
 </body>
 </html>
