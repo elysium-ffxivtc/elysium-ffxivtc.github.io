@@ -519,12 +519,15 @@
     return d >= monday && d <= sunday;
   }
 
+  function toLocalDateStr(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
   function currentWeekDates() {
     const today = new Date(); today.setHours(0,0,0,0);
     const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay()+6)%7));
     return Array.from({length: 7}, (_, i) => {
       const d = new Date(monday); d.setDate(monday.getDate() + i);
-      return d.toISOString().slice(0, 10);
+      return toLocalDateStr(d);
     });
   }
 
@@ -748,7 +751,7 @@
   //  Form panel (rendered once, sections updated in place)
   // ─────────────────────────────────────────────────────────────
   function initForm() {
-    const today     = new Date().toISOString().slice(0, 10);
+    const today     = toLocalDateStr(new Date());
     const openDates = Object.keys(bizStatus).filter(d => bizStatus[d]?.isOpen && d >= today && isCurrentWeek(d)).sort();
 
     const dateHtml = openDates.length === 0
