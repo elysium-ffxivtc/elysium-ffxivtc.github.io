@@ -325,7 +325,7 @@ function openAddModal() {
   document.getElementById('f-transfer').value = '';
   document.getElementById('f-profile').value = '';
   document.getElementById('f-amount').value = '';
-  document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+  { const _n = new Date(), _p = n => String(n).padStart(2,'0'); document.getElementById('f-date').value = `${_n.getFullYear()}-${_p(_n.getMonth()+1)}-${_p(_n.getDate())}`; } // 本地日期，不能用 toISOString()（會轉成 UTC，差到隔天）
   document.getElementById('f-status').value = 'pending';
   document.getElementById('f-notes').value = '';
   document.getElementById('modal-winner').classList.add('open');

@@ -2467,7 +2467,8 @@
     function drRender() {
       const cal = document.getElementById('ev-dr-cal'); if (!cal) return;
       const { yr, mo } = _dr;
-      const today  = new Date().toISOString().slice(0, 10);
+      const _n = new Date();
+      const today  = `${_n.getFullYear()}-${pad(_n.getMonth()+1)}-${pad(_n.getDate())}`; // 本地日期，不能用 toISOString()（會轉成 UTC，差到隔天）
       const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
       const wds    = ['日','一','二','三','四','五','六'];
       const first  = new Date(yr, mo, 1).getDay();

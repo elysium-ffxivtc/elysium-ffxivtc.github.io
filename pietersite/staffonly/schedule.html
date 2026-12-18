@@ -510,7 +510,8 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   function esc(s)    { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function isAdmin() { return currentUser && currentUser.role === 'admin'; }
   function canManageSchedule() { return currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager'); }
-  function todayStr(){ return new Date().toISOString().slice(0, 10); }
+  // 注意：不能用 toISOString()，那會轉成 UTC，在 UTC+8 時區每天午夜到早上 8 點之間會多算成前一天
+  function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
   function getBusinessDate() {
     const d = new Date();
     if (d.getHours() < 2) d.setDate(d.getDate() - 1);
@@ -822,7 +823,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     const cells = [];
     for (let i = offset - 1; i >= 0; i--) {
       const d = new Date(viewYear, viewMonth, -i);
-      cells.push({ date: d.toISOString().slice(0, 10), other: true });
+      cells.push({ date: `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, other: true });
     }
     for (let d = 1; d <= last.getDate(); d++) {
       cells.push({ date: `${viewYear}-${pad(mo)}-${pad(d)}`, other: false });
@@ -830,7 +831,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     const rem = (7 - (cells.length % 7)) % 7;
     for (let i = 1; i <= rem; i++) {
       const d = new Date(viewYear, viewMonth + 1, i);
-      cells.push({ date: d.toISOString().slice(0, 10), other: true });
+      cells.push({ date: `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, other: true });
     }
 
     return cells.map(({ date, other }) => {
