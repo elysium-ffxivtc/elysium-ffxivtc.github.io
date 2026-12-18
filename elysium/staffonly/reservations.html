@@ -55,7 +55,7 @@
     .res-col-field { margin-top: .4rem; }
     .res-col-field + .res-col-field { margin-top: 1.8rem; }
     .res-field-value { font-family: 'Noto Sans TC', sans-serif; font-size: .95rem; color: var(--text); }
-    .res-field-value-sm { font-size: .8rem; }
+    .res-field-value-sm { font-size: .8rem; margin-left: .3em; }
     .copyable { border-bottom: 1px dashed transparent; transition: color .15s, border-color .15s; }
     .copyable:hover { color: var(--gold); border-bottom-color: var(--gold); }
 
@@ -549,7 +549,7 @@ function render() {
       <div class="res-strip">
         <div class="res-col">
           <div class="res-col-cat">遊戲角色名稱</div>
-          <div class="res-col-field"><div class="res-field-value"><span class="copyable" onclick="copyField(this)" title="點擊複製（含World）">${esc(r.gameName)} <span class="res-field-value-sm">@${esc(r.server)}</span></span></div></div>
+          <div class="res-col-field"><div class="res-field-value"><span class="copyable" onclick="copyField(this)" title="點擊複製（含World）">${esc(r.gameName)}<span class="res-field-value-sm">@${esc(r.server)}</span></span></div></div>
         </div>
         <div class="res-col">
           <div class="res-col-cat">Discord ID</div>
