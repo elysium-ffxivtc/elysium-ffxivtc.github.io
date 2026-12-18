@@ -609,6 +609,16 @@ function render() {
       </div>` : ''}
     </div>`;
   }).join('');
+  updateNoteArrows();
+}
+
+function updateNoteArrows() {
+  document.querySelectorAll('.res-card').forEach(card => {
+    const arrow = card.querySelector('.res-note-arrow');
+    if (!arrow) return;
+    const overflow = [...card.querySelectorAll('.res-note-body')].some(b => b.scrollHeight > b.clientHeight + 1);
+    arrow.style.display = overflow ? '' : 'none';
+  });
 }
 
 async function markCompleted(id) {
