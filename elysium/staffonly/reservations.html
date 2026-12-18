@@ -544,7 +544,7 @@ function render() {
           <span class="res-total">${(r.total||0).toLocaleString()} Gil</span>
         </div>
         <span class="res-hdr-line"></span>
-        <span class="res-status-pill ${status}">${STATUS_LABEL[status] || status}${r.noShow ? '・缺席' : ''}</span>
+        <span class="res-status-pill ${status}">${STATUS_LABEL[status] || status}${r.noShow ? '・缺席' : ''}${r.notified ? '・已通知' : ''}</span>
       </div>
       <div class="res-strip">
         <div class="res-col">
@@ -573,11 +573,13 @@ function render() {
         ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div></div>`  : ''}
       ` : ''}
       ${status === 'new' ? `<div class="res-actions">
+        <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
         <button class="btn btn-green btn-sm" onclick="markCompleted('${id}')">標記完成</button>
         <button class="btn btn-outline btn-sm" onclick="openEditModal('${id}')">編輯</button>
         <button class="btn btn-danger btn-sm" onclick="cancelReservation('${id}')">取消</button>
       </div>` : ''}
       ${status === 'completed' ? `<div class="res-actions">
+        <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
         <button class="btn btn-outline btn-sm" onclick="toggleNoShow('${id}')">${r.noShow ? '取消缺席標記' : '標記缺席'}</button>
       </div>` : ''}
     </div>`;
@@ -642,6 +644,16 @@ async function syncVisit(id) {
   if (pointsEarned > 0) {
     await runTransaction(dbRef(db, `customers/${custId}/pointsTotal`), cur => (cur || 0) + pointsEarned);
   }
+}
+
+async function toggleNotified(id) {
+  const r = reservations[id];
+  if (!r) return;
+  const next = !r.notified;
+  await update(dbRef(db, 'reservations/' + id), {
+    notified: next, updatedAt: new Date().toISOString(), updatedBy: currentUser.displayName,
+  });
+  showToast(next ? '已標記通知' : '已取消通知標記');
 }
 
 async function toggleNoShow(id) {
@@ -715,7 +727,7 @@ function showToast(msg) {
 }
 
 Object.assign(window, {
-  signInGoogle, doSignOut, setFilter, markCompleted, cancelReservation, toggleRegistryOpen, toggleNoShow,
+  signInGoogle, doSignOut, setFilter, markCompleted, cancelReservation, toggleRegistryOpen, toggleNoShow, toggleNotified,
   openEditModal, closeEditModal, editSetVisitType, editToggleService, editSetApostle, editSetSeatType,
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
