@@ -60,13 +60,13 @@
     .res-divider-sparkle { display: flex; align-items: center; gap: .7rem; margin: 1.2rem 0 1rem; }
     .res-divider-sparkle::before, .res-divider-sparkle::after { content: ''; flex: 1; height: 1px; background: var(--border); }
     .res-divider-sparkle-icon { color: var(--gold); font-size: 12px; }
+    .res-note-arrow { color: var(--gold); font-size: 11px; line-height: 1; padding: .2rem .4rem; }
 
     .res-note { border-left: 2px solid var(--gold); background: rgba(156,122,53,.05); padding: .8rem 1.1rem; }
     .res-note + .res-note { margin-top: .5rem; }
     .res-note-label { font-family: 'Noto Serif TC', serif; font-size: 12px; color: var(--dim); margin-bottom: .35rem; }
     .res-note-body { font-family: 'Noto Sans TC', sans-serif; font-size: .8rem; color: var(--text); white-space: pre-wrap; max-height: 4.4em; overflow: hidden; }
     .res-note-body.expanded { max-height: none; }
-    .res-note-toggle { font-size: 11px; color: var(--gold); margin-top: .35rem; display: inline-block; }
 
     .res-actions { display: flex; gap: .5rem; margin-top: .9rem; }
     body.screenshot-mode .res-actions { display: none; }
@@ -589,10 +589,13 @@ function render() {
         <div class="res-col">${col5}</div>
       </div>
       ${(r.rpNote || r.notes || (r.companions && r.companions.length)) ? `
-        <div class="res-divider-sparkle"><span class="res-divider-sparkle-icon">✦</span></div>
+        <div class="res-divider-sparkle">
+          <span class="res-divider-sparkle-icon">✦</span>
+          ${(r.rpNote || r.notes) ? `<span class="res-note-arrow" onclick="toggleAllNotes(this)" data-expanded="false">▾</span>` : ''}
+        </div>
         ${(r.companions && r.companions.length) ? `<div class="res-note"><div class="res-note-label">同行者</div><div class="res-note-body">${r.companions.map(c => `${esc(c.gameName)}（${esc(c.server)}）`).join('、')}</div></div>` : ''}
-        ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div><span class="res-note-toggle" onclick="toggleNoteBody(this)">展開</span></div>` : ''}
-        ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div><span class="res-note-toggle" onclick="toggleNoteBody(this)">展開</span></div>`  : ''}
+        ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div></div>` : ''}
+        ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div></div>`  : ''}
       ` : ''}
       ${status === 'new' ? `<div class="res-actions">
         <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
@@ -721,10 +724,11 @@ async function cancelReservation(id) {
   showToast('已取消，時段已釋放');
 }
 
-function toggleNoteBody(btn) {
-  const body = btn.previousElementSibling;
-  body.classList.toggle('expanded');
-  btn.textContent = body.classList.contains('expanded') ? '收起' : '展開';
+function toggleAllNotes(arrowEl) {
+  const expand = arrowEl.dataset.expanded !== 'true';
+  arrowEl.closest('.res-card').querySelectorAll('.res-note-body').forEach(b => b.classList.toggle('expanded', expand));
+  arrowEl.dataset.expanded = expand ? 'true' : 'false';
+  arrowEl.textContent = expand ? '▴' : '▾';
 }
 
 function copyField(el) {
@@ -759,7 +763,7 @@ Object.assign(window, {
   openEditModal, closeEditModal, editSetVisitType, editToggleService, editSetApostle, editSetSeatType,
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
-  editSetCompanionName, editSetCompanionServer, saveEdit, copyField, toggleNoteBody, toggleScreenshotMode,
+  editSetCompanionName, editSetCompanionServer, saveEdit, copyField, toggleAllNotes, toggleScreenshotMode,
 });
 </script>
 </body>
