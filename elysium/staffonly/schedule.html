@@ -186,11 +186,14 @@
     .slot-row.has-staff .slot-cnt { color: var(--dim); }
     .slot-row.locked { opacity: .35; cursor: url('../image/arr-cursors/arr-small-forbidden.cur'), not-allowed; }
     .slot-row.locked .slot-hr { color: rgba(0,0,0,.18); }
+    .slot-row.pending { box-shadow: inset 0 0 0 2px var(--gold); }
     .slot-row.mine.on-leave { background: rgba(208,96,96,.13); }
     .slot-row.mine.on-leave:hover { background: rgba(208,96,96,.2); }
     .slot-row.mine.on-leave .slot-hr { color: var(--red); opacity: .8; }
     .slot-row.mine.on-leave .slot-cnt { color: var(--red); background: rgba(208,96,96,.2); }
     .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: .5rem 1.2rem; font-size: 13px; z-index: 9999; pointer-events: none; transition: opacity .35s; white-space: nowrap; }
+    .toast.toast-undo { pointer-events: auto; display: flex; align-items: center; gap: .8rem; }
+    .toast-undo-btn { background: none; border: none; color: var(--gold); font-weight: 700; font-size: 13px; padding: 0; }
 
     /* ── Personal panel ── */
     .personal-panel { position: sticky; top: 56px; }
@@ -682,6 +685,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
       ${buildBizSumHtml()}
       ${schedSubTabBar()}
       <div class="cal-tab-content">${content}</div>`;
+    applyPendingVisuals();
   }
 
   // ── Announcement card ─────────────────────────────────────────
@@ -823,7 +827,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
         const action = readOnly
           ? `onclick="openSlotView('${date}','${t}')"`
           : `onclick="tapSlot('${date}','${t}')"`;
-        return `<div class="${sc}" ${action}>
+        return `<div class="${sc}" data-key="${k}" ${action}>
           <span class="slot-hr" data-time="${t}" data-hour="${t.slice(0,2)}"></span>${badge}
         </div>`;
       }).join('');
@@ -1112,12 +1116,49 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     el.textContent = msg;
     document.body.appendChild(el);
     setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 350); }, 2200);
+    return el;
   }
 
-  // ── Tap slot ──────────────────────────────────────────────────
+  function showUndoToast(msg, onUndo) {
+    const el = document.createElement('div');
+    el.className = 'toast toast-undo';
+    el.innerHTML = `<span></span><button type="button" class="toast-undo-btn">復原</button>`;
+    el.querySelector('span').textContent = msg;
+    el.querySelector('.toast-undo-btn').onclick = () => { onUndo(); el.style.opacity = '0'; setTimeout(() => el.remove(), 350); };
+    document.body.appendChild(el);
+    return el;
+  }
+
+  // ── Tap slot（誤觸防護：先進入 4 秒可復原的待定狀態，時間到才真的寫入） ──
+  const PENDING_TAP_MS = 4000;
+  let pendingTaps = {}; // key(date_HHMM) -> { action: 'add'|'remove', timer, toastEl }
+
+  function applyPendingVisuals() {
+    document.querySelectorAll('.slot-row[data-key]').forEach(el => {
+      const pending = pendingTaps[el.dataset.key];
+      if (!pending) return;
+      el.classList.toggle('mine', pending.action === 'add');
+      el.classList.add('pending');
+    });
+  }
+
+  function dismissPending(key) {
+    const p = pendingTaps[key];
+    if (!p) return;
+    clearTimeout(p.timer);
+    p.toastEl.style.opacity = '0';
+    setTimeout(() => p.toastEl.remove(), 350);
+    delete pendingTaps[key];
+    render();
+  }
+
   async function tapSlot(date, time) {
     if (!currentUser) return;
     if (date < todayStr()) return;
+    const key = `${date}_${sKey(time)}`;
+
+    if (pendingTaps[key]) { dismissPending(key); return; }
+
     if (time === '22:00' && !canManageSchedule()) {
       const entry = schedData[`${date}_${sKey(time)}`] || {};
       const alreadyIn = !!entry[currentUser.uid];
@@ -1129,8 +1170,18 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     const r    = dbRef(db, `schedules/${date}_${sKey(time)}/${currentUser.uid}`);
     const snap = await get(r);
     const existing = snap.val();
-    if (existing) {
-      if (existing.isLeave) { showToast('已請假，可從個人面板恢復排班'); return; }
+    if (existing?.isLeave) { showToast('已請假，可從個人面板恢復排班'); return; }
+
+    const action = existing ? 'remove' : 'add';
+    const toastEl = showUndoToast(action === 'remove' ? '已取消排班' : '已排班', () => dismissPending(key));
+    pendingTaps[key] = { action, toastEl, timer: setTimeout(() => commitTap(key, date, time, action), PENDING_TAP_MS) };
+    applyPendingVisuals();
+  }
+
+  async function commitTap(key, date, time, action) {
+    delete pendingTaps[key];
+    const r = dbRef(db, `schedules/${date}_${sKey(time)}/${currentUser.uid}`);
+    if (action === 'remove') {
       await remove(r);
       await mirrorRemove(date, time, currentUser.uid);
       sendDiscord(`❌ **${currentUser.displayName}** 取消了 ${fmtDateDisc(date)} ${time} 的班`, date);

@@ -69,6 +69,8 @@
     .res-note-toggle { font-size: 11px; color: var(--gold); margin-top: .35rem; display: inline-block; }
 
     .res-actions { display: flex; gap: .5rem; margin-top: .9rem; }
+    body.screenshot-mode .res-actions { display: none; }
+    .dcid-mask { color: var(--dim); letter-spacing: .15em; }
 
     .btn { padding: .38rem .85rem; font-size: 12px; border: none; font-family: inherit; transition: all .15s; }
     .btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
@@ -118,7 +120,7 @@
   <div class="hdr-title">✦ 安息地 · 預約管理</div>
   <div style="display:flex;align-items:center;gap:.85rem">
     <div class="registry-switch-wrap">
-      <span>截圖模式（隱藏 Discord ID）</span>
+      <span>截圖模式</span>
       <button id="screenshot-toggle-btn" class="switch" onclick="toggleScreenshotMode()"><span class="switch-knob"></span></button>
     </div>
     <div id="registry-toggle-wrap" class="registry-switch-wrap" style="display:none">
@@ -262,6 +264,7 @@ function renderRegistryToggle() {
 function toggleScreenshotMode() {
   screenshotMode = !screenshotMode;
   document.getElementById('screenshot-toggle-btn').classList.toggle('on', screenshotMode);
+  document.body.classList.toggle('screenshot-mode', screenshotMode);
   render();
 }
 
@@ -555,7 +558,7 @@ function render() {
       ? `<div class="res-col-cat">人數</div><div class="res-col-field"><div class="res-field-value">${r.seatCount || 0} 人</div></div>`
       : `<div class="res-col-cat">儀式</div><div class="res-col-field"><div class="res-field-value">${esc(svcNames)}</div></div>`;
     const dcIdField = screenshotMode
-      ? `<span>（已隱藏）</span>`
+      ? `<span class="dcid-mask">▖▜▖▗</span>`
       : `<span class="copyable" onclick="copyField(this)" title="點擊複製">${esc(r.contact)}</span>`;
     return `<div class="res-card">
       <div class="res-hdr">
@@ -593,7 +596,7 @@ function render() {
       ` : ''}
       ${status === 'new' ? `<div class="res-actions">
         <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
-        <button class="btn btn-green btn-sm" onclick="markCompleted('${id}')">標記完成</button>
+        <button class="btn btn-green btn-sm" onclick="markCompleted('${id}')">標記確認</button>
         <button class="btn btn-outline btn-sm" onclick="openEditModal('${id}')">編輯</button>
         <button class="btn btn-danger btn-sm" onclick="cancelReservation('${id}')">取消</button>
       </div>` : ''}
@@ -610,7 +613,7 @@ async function markCompleted(id) {
     status: 'completed', updatedAt: new Date().toISOString(), updatedBy: currentUser.displayName,
   });
   await syncVisit(id);
-  showToast('已標記完成');
+  showToast('已標記確認');
 }
 
 async function syncVisit(id) {
