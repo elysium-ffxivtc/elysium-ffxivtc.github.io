@@ -56,6 +56,8 @@
     .res-col-field + .res-col-field { margin-top: 1.8rem; }
     .res-field-value { font-family: 'Noto Sans TC', sans-serif; font-size: .95rem; color: var(--text); }
     .res-field-value-sm { font-size: .8rem; }
+    .copyable { border-bottom: 1px dashed transparent; transition: color .15s, border-color .15s; }
+    .copyable:hover { color: var(--gold); border-bottom-color: var(--gold); }
 
     .res-divider-sparkle { display: flex; align-items: center; gap: .7rem; margin: 1.2rem 0 1rem; }
     .res-divider-sparkle::before, .res-divider-sparkle::after { content: ''; flex: 1; height: 1px; background: var(--border); }
@@ -530,7 +532,7 @@ function render() {
     const svcNames = (r.services || []).map(s => SERVICE_NAME[s] || s).join('、');
     const col4 = visitType === 'seat'
       ? `<div class="res-col-cat">座席</div><div class="res-col-field"><div class="res-field-value">${esc(SEAT_LABEL[r.seatType] || r.seatType || '')}</div></div>`
-      : `<div class="res-col-cat">指定使徒</div><div class="res-col-field"><div class="res-field-value">${esc(apostleName(r.apostle))}</div></div>`;
+      : `<div class="res-col-cat">指定使徒</div><div class="res-col-field"><div class="res-field-value"><span class="copyable" onclick="copyField(this)" title="點擊複製">${esc(apostleName(r.apostle))}</span></div></div>`;
     const col5 = visitType === 'seat'
       ? `<div class="res-col-cat">人數</div><div class="res-col-field"><div class="res-field-value">${r.seatCount || 0} 人</div></div>`
       : `<div class="res-col-cat">儀式</div><div class="res-col-field"><div class="res-field-value">${esc(svcNames)}</div></div>`;
@@ -547,11 +549,11 @@ function render() {
       <div class="res-strip">
         <div class="res-col">
           <div class="res-col-cat">遊戲角色名稱</div>
-          <div class="res-col-field"><div class="res-field-value">${esc(r.gameName)} <span class="res-field-value-sm">@${esc(r.server)}</span></div></div>
+          <div class="res-col-field"><div class="res-field-value"><span class="copyable" onclick="copyField(this)" title="點擊複製">${esc(r.gameName)}</span> <span class="res-field-value-sm">@${esc(r.server)}</span></div></div>
         </div>
         <div class="res-col">
           <div class="res-col-cat">Discord ID</div>
-          <div class="res-col-field"><div class="res-field-value">${esc(r.contact)}</div></div>
+          <div class="res-col-field"><div class="res-field-value"><span class="copyable" onclick="copyField(this)" title="點擊複製">${esc(r.contact)}</span></div></div>
         </div>
         <div class="res-col">
           <div class="res-col-cat">RP 程度</div>
@@ -685,6 +687,25 @@ async function cancelReservation(id) {
   showToast('已取消，時段已釋放');
 }
 
+function copyField(el) {
+  const text = el.textContent.trim();
+  if (!text) return;
+  const done = () => showToast('已複製：' + text);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch(e) {}
+  document.body.removeChild(ta);
+  cb();
+}
+
 function showToast(msg) {
   const el = document.createElement('div');
   el.className = 'toast';
@@ -698,7 +719,7 @@ Object.assign(window, {
   openEditModal, closeEditModal, editSetVisitType, editToggleService, editSetApostle, editSetSeatType,
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
-  editSetCompanionName, editSetCompanionServer, saveEdit,
+  editSetCompanionName, editSetCompanionServer, saveEdit, copyField,
 });
 </script>
 </body>
