@@ -175,6 +175,25 @@
     .rank-item-bar { height: 100%; background: var(--gold); border-radius: 3px; }
     .rank-item-pct { width: 3.2em; text-align: right; font-size: 12.5px; color: var(--gold); flex-shrink: 0; }
 
+    /* 授名儀進度（跟草稿一致） */
+    .namehen-box { border-left: 2px solid var(--gold); padding: .2rem 0 .2rem .9rem; }
+    .namehen-box.done { border-color: var(--red); }
+    .namehen-top { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+    .namehen-val { font-family: 'Noto Serif TC', serif; font-size: 1.3rem; color: var(--gold); font-variant-numeric: tabular-nums; }
+    .namehen-box.done .namehen-val { color: var(--red); }
+    .namehen-unit { font-size: .68rem; color: var(--dim); margin-left: .3rem; }
+    .namehen-tag { font-size: 12px; color: var(--dim); }
+    .namehen-progress-row { font-size: 11.5px; color: var(--dim); margin-top: .5rem; margin-bottom: .25rem; }
+    .progress-bar { height: 6px; background: var(--panel); border-radius: 3px; overflow: hidden; margin-top: .4rem; }
+    .progress-bar-fill { height: 100%; background: var(--gold); border-radius: 3px; }
+
+    /* 舉行授名儀：主持使徒選擇 chips（跟草稿一致） */
+    .apostle-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .chip { font-size: 13px; padding: .45rem .85rem; border-radius: 999px; border: 1.5px solid var(--border); background: var(--card); cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; display: flex; align-items: center; gap: .4rem; }
+    .chip:hover { border-color: var(--gold); }
+    .chip.on { border-color: var(--gold); background: var(--gold-dim); color: var(--gold); }
+    .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+
     /* Table */
     .pos-table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .pos-table th {
@@ -492,9 +511,12 @@
     .panel-close:hover { color: var(--text); }
     .step-lbl { font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-bottom: .5rem; display: flex; align-items: center; gap: .4rem; }
     .step-num { width: 18px; height: 18px; border-radius: 50%; background: var(--gold-dim); color: var(--gold); font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .panel-confirm { margin: auto -1.3rem -1.2rem; position: sticky; bottom: -1.2rem; background: var(--bg); border-top: 1px solid var(--border); padding: .85rem 1.3rem 1.2rem; }
-    .btn-confirm { width: 100%; background: var(--gold); color: #fff; border: none; border-radius: 8px; padding: .75rem; font-family: 'Noto Serif TC', serif; font-size: .92rem; letter-spacing: .05em; }
+    .panel-confirm { margin: auto -1.3rem -1.2rem; position: sticky; bottom: -1.2rem; background: var(--bg); border-top: 1px solid var(--border); padding: .85rem 1.3rem 1.2rem; display: flex; flex-direction: column; gap: .5rem; }
+    .confirm-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); }
+    .confirm-row b { color: var(--text); font-weight: 500; }
+    .btn-confirm { width: 100%; background: var(--gold); color: #fff; border: none; border-radius: 8px; padding: .75rem; font-family: 'Noto Serif TC', serif; font-size: .92rem; letter-spacing: .05em; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; }
     .btn-confirm:hover { opacity: .88; }
+    .btn-confirm:disabled { opacity: .4; cursor: url('../image/arr-cursors/arr-small-forbidden.cur'), not-allowed; }
     @media (max-width: 480px) { .panel { width: 100%; } }
 
     /* Nav tabs：跟草稿的 .tabbar／.tab 完全一致（serif 字體、不平均撐開、無底色） */
@@ -966,6 +988,28 @@
         <button class="panel-close" onclick="closeCustomer()">✕</button>
       </div>
       <div id="customer-panel-body"></div>
+    </div>
+  </div>
+
+  <!-- 舉行授名儀 面板（疊在會眾資料明細上面） -->
+  <div class="overlay" id="naming-overlay" style="z-index:160" onclick="if(event.target===this) closeNaming()">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title">舉行授名儀</div>
+        <button class="panel-close" onclick="closeNaming()">✕</button>
+      </div>
+      <div>
+        <div class="step-lbl"><span class="step-num">1</span>主持使徒</div>
+        <div class="apostle-chips" id="naming-apostle-chips"></div>
+      </div>
+      <div>
+        <div class="step-lbl"><span class="step-num">2</span>授予名字</div>
+        <input class="pos-input" id="naming-name-input" placeholder="輸入授予的聖名／異名" oninput="updateNamingConfirm()" style="width:100%">
+      </div>
+      <div class="panel-confirm">
+        <div class="confirm-row"><span>稱號</span><b id="naming-title-preview">—</b></div>
+        <button class="btn-confirm" id="naming-confirm-btn" disabled onclick="confirmNaming()">完成授名儀</button>
+      </div>
     </div>
   </div>
 
@@ -3212,25 +3256,28 @@
 
       document.getElementById('customer-panel-name').textContent = c.name;
 
+      // 授名儀進度（跟草稿一致：namehen-box，達成條件時改成「舉行授名」開啟儀式視窗，不是直接標記）
+      const ptsPct   = Math.min(100, (c.pointsTotal||0) / 666 * 100);
+      const spendPct = Math.min(100, totalSpend / 33333333 * 100);
+      const namehenBlock = c.hasRedeemedUltimate
+        ? `<div class="namehen-box done">
+            <div class="namehen-top"><span class="namehen-val">${c.pointsTotal||0}<span class="namehen-unit">名痕</span></span><span class="namehen-tag" style="color:var(--red)">已舉行授名儀</span></div>
+            ${c.namedBy ? `<div class="namehen-tag">已授予【${esc(c.namedBy)}】${namedTitleFor(c.namedBy)}【${esc(c.bestowedName||'')}】</div>` : ''}
+          </div>`
+        : canRedeem
+          ? `<div class="namehen-box">
+              <div class="namehen-top"><span class="namehen-val">${c.pointsTotal||0}<span class="namehen-unit">名痕</span></span><button class="btn btn-gold btn-sm" onclick="openNaming('${id}')">舉行授名</button></div>
+              <div class="namehen-tag">已達授名儀兌換條件</div>
+            </div>`
+          : `<div class="namehen-box">
+              <div class="namehen-top"><span class="namehen-val">${c.pointsTotal||0}<span class="namehen-unit">名痕</span></span><span class="namehen-tag">授名儀進度</span></div>
+              <div class="namehen-progress-row">名痕 ${c.pointsTotal||0} / 666 pt</div>
+              <div class="progress-bar"><div class="progress-bar-fill" style="width:${ptsPct}%"></div></div>
+              <div class="namehen-progress-row">累計消費 ${totalSpend.toLocaleString()} / 33,333,333 Gil</div>
+              <div class="progress-bar"><div class="progress-bar-fill" style="width:${spendPct}%"></div></div>
+            </div>`;
+
       const infoTab = `
-        ${canRedeem ? `<div class="pos-redeem-alert" style="margin-bottom:1rem">
-          <span style="font-size:1.1rem">✦</span>
-          <span>已達授名儀兌換條件（名痕 666 pt ＋ 累計消費 33,333,333 Gil）。
-            <button class="btn btn-gold btn-sm" style="margin-left:.6rem" onclick="redeemUltimate('${id}');closeCustomer()">標記兌換</button>
-          </span></div>` : ''}
-        ${!c.hasRedeemedUltimate && !canRedeem && ((c.pointsTotal||0) > 0 || totalSpend > 0) ? `
-        <div class="pos-redeem-alert" style="border-color:var(--border);background:rgba(0,0,0,.03);margin-bottom:1rem">
-          <span style="font-size:1rem;opacity:.4">✦</span>
-          <span style="color:var(--dim)">授名儀進度 ─ 名痕 ${c.pointsTotal||0} / 666 pt ・累計消費 ${totalSpend.toLocaleString()} / 33,333,333 Gil</span>
-        </div>` : ''}
-        <div class="pos-stats" style="margin-bottom:1rem">
-          <div class="pos-stat"><span class="pos-stat-val">${c.pointsTotal||0}</span><span class="pos-stat-lbl">名痕 pt</span></div>
-          <div class="pos-stat"><span class="pos-stat-val">${nomenCount}</span><span class="pos-stat-lbl">次召引</span></div>
-          <div class="pos-stat"><span class="pos-stat-val">${diningCount}</span><span class="pos-stat-lbl">次純用餐</span></div>
-          <div class="pos-stat"><span class="pos-stat-val">${pilgrimCount}</span><span class="pos-stat-lbl">次朝聖</span></div>
-          <div class="pos-stat"><span class="pos-stat-val">${totalSpend.toLocaleString()}</span><span class="pos-stat-lbl">Gil 累計消費</span></div>
-          ${c.hasRedeemedUltimate ? `<div class="pos-stat" style="border-color:rgba(192,80,80,.3)"><span class="pos-stat-val" style="color:var(--red)">已兌換</span><span class="pos-stat-lbl">授名儀</span></div>` : ''}
-        </div>
         <div class="pos-card" style="margin-bottom:1rem">
           <div class="pos-card-title">會眾資訊</div>
           <div class="pos-info-grid">
@@ -3242,11 +3289,17 @@
           </div>
         </div>
         <div class="pos-card" style="margin-bottom:1rem">
+          ${namehenBlock}
+        </div>
+        <div class="pos-card" style="margin-bottom:1rem">
           <div class="pos-card-title">朝聖統計</div>
           <div class="pos-info-grid">
             <div><div class="pos-info-lbl">總朝聖次數</div><div class="pos-info-val">${cv.length} 次</div></div>
+            <div><div class="pos-info-lbl">次召引</div><div class="pos-info-val">${nomenCount} 次</div></div>
+            <div><div class="pos-info-lbl">次純用餐</div><div class="pos-info-val">${diningCount} 次</div></div>
             <div><div class="pos-info-lbl">平均消費金額</div><div class="pos-info-val">${avgSpend.toLocaleString()} Gil</div></div>
-            <div style="grid-column:1/-1"><div class="pos-info-lbl">上次朝聖日</div><div class="pos-info-val">${esc(lastVisit)}</div></div>
+            <div><div class="pos-info-lbl">累計消費</div><div class="pos-info-val">${totalSpend.toLocaleString()} Gil</div></div>
+            <div><div class="pos-info-lbl">上次朝聖日</div><div class="pos-info-val">${esc(lastVisit)}</div></div>
           </div>
         </div>
         <div class="pos-card" style="margin-bottom:1rem">
@@ -3330,6 +3383,49 @@
         </div>
         ${_customerTab === 'info' ? infoTab : _customerTab === 'note' ? noteTab : histTab}
       `;
+    }
+
+    // ── 舉行授名儀（跟草稿一致：選主持使徒＋輸入授予名字，取代直接標記兌換） ──
+    function namedTitleFor(apostleName) {
+      return (APOSTLES.find(a => a.name === apostleName)?.tag === '妖異') ? '異名' : '聖名';
+    }
+    let _namingId = null, namingDraft = { apostle: null, name: '' };
+    function openNaming(id) {
+      _namingId = id;
+      namingDraft = { apostle: null, name: '' };
+      document.getElementById('naming-name-input').value = '';
+      document.getElementById('naming-apostle-chips').innerHTML = APOSTLES.map(a => `
+        <button class="chip" onclick="pickNamingApostle('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}<span style="color:var(--dim);font-size:11px">${esc(a.tag||'')}</span></button>
+      `).join('');
+      updateNamingConfirm();
+      document.getElementById('naming-overlay').classList.add('show');
+    }
+    function closeNaming() {
+      document.getElementById('naming-overlay').classList.remove('show');
+      _namingId = null;
+    }
+    function pickNamingApostle(name) {
+      namingDraft.apostle = name;
+      document.querySelectorAll('#naming-apostle-chips .chip').forEach(c => c.classList.toggle('on', c.textContent.trim().startsWith(name)));
+      updateNamingConfirm();
+    }
+    function updateNamingConfirm() {
+      namingDraft.name = document.getElementById('naming-name-input').value.trim();
+      const ok = !!(namingDraft.apostle && namingDraft.name);
+      document.getElementById('naming-title-preview').textContent = ok ? `${namedTitleFor(namingDraft.apostle)}【${namingDraft.name}】` : '—';
+      document.getElementById('naming-confirm-btn').disabled = !ok;
+    }
+    function confirmNaming() {
+      const c = customers.find(x => x.id === _namingId);
+      if (!c) return;
+      c.hasRedeemedUltimate = true;
+      c.namedBy = namingDraft.apostle;
+      c.bestowedName = namingDraft.name;
+      c.pointsTotal = Math.max(0, (c.pointsTotal||0) - 666);
+      save('pos_customers', customers);
+      closeNaming();
+      renderCustomerPanel();
+      if (currentNav === 'roster') showRosterPage();
     }
 
     // ────────────────────────────────────────────────────────────
