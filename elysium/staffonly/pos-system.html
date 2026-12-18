@@ -168,6 +168,13 @@
     .pos-info-val.copyable { cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; transition: color .15s; }
     .pos-info-val.copyable:hover { color: var(--gold); }
 
+    /* 排行條（會眾側邊欄位：服務選擇率／餐點選擇率） */
+    .rank-item { display: flex; align-items: center; gap: .6rem; padding: .3rem 0; }
+    .rank-item-name { width: 7.5em; flex-shrink: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-item-bar-wrap { flex: 1; background: var(--bg); height: 6px; border-radius: 3px; overflow: hidden; }
+    .rank-item-bar { height: 100%; background: var(--gold); border-radius: 3px; }
+    .rank-item-pct { width: 3.2em; text-align: right; font-size: 12.5px; color: var(--gold); flex-shrink: 0; }
+
     /* Table */
     .pos-table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .pos-table th {
@@ -951,14 +958,14 @@
     </div>
   </div>
 
-  <!-- 名冊客戶詳情 Modal -->
-  <div class="modal-overlay" id="modal-profile" onclick="if(event.target===this)closeModal('modal-profile')">
-    <div class="modal-box-lg">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-shrink:0">
-        <span class="modal-title" style="margin-bottom:0" id="modal-profile-name"></span>
-        <button class="btn btn-outline btn-sm" onclick="closeModal('modal-profile')">✕ 關閉</button>
+  <!-- 會眾資料明細 側邊面板 -->
+  <div class="overlay" id="customer-overlay" onclick="if(event.target===this) closeCustomer()">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title" id="customer-panel-name"></div>
+        <button class="panel-close" onclick="closeCustomer()">✕</button>
       </div>
-      <div class="modal-lg-body" id="modal-profile-body"></div>
+      <div id="customer-panel-body"></div>
     </div>
   </div>
 
@@ -3153,7 +3160,22 @@
       showRosterPage();
     }
 
+    let _customerId = null, _customerTab = 'info';
+
     function goToCustomer(id) {
+      _customerId = id;
+      _customerTab = 'info';
+      renderCustomerPanel();
+      document.getElementById('customer-overlay').classList.add('show');
+    }
+    function closeCustomer() {
+      document.getElementById('customer-overlay').classList.remove('show');
+      _customerId = null;
+    }
+    function setCustomerTab(t) { _customerTab = t; renderCustomerPanel(); }
+
+    function renderCustomerPanel() {
+      const id = _customerId;
       const c = customers.find(x => x.id === id);
       if (!c) return;
       const cv = visits.filter(v => v.customerId === id)
@@ -3163,13 +3185,38 @@
       const pilgrimCount = cv.length;
       const totalSpend = cv.reduce((s,v) => s + (v.total||0) + (v.tips||[]).reduce((t,tip)=>t+tip.amount,0), 0);
       const canRedeem  = (c.pointsTotal||0) >= 666 && totalSpend >= 33333333 && !c.hasRedeemedUltimate;
+      const avgSpend = cv.length ? Math.round(totalSpend / cv.length) : 0;
+      const lastVisit = cv.length ? (cv.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0].date || '—') : '—';
 
-      document.getElementById('modal-profile-name').textContent = c.name;
-      document.getElementById('modal-profile-body').innerHTML = `
+      // 服務選擇率／餐點選擇率：統計這位客戶的到訪紀錄，換算成佔比排行
+      const svcTally = {};
+      cv.forEach(v => (v.services||[]).forEach(sid => { svcTally[sid] = (svcTally[sid]||0) + 1; }));
+      const svcTotal = Object.values(svcTally).reduce((a,b)=>a+b,0);
+      const svcRank = Object.entries(svcTally)
+        .map(([sid, n]) => ({ name: SERVICES.find(s=>s.id===sid)?.name || sid, n }))
+        .sort((a,b) => b.n - a.n);
+      const menuTally = {};
+      cv.forEach(v => (v.orders||[]).forEach(o => { menuTally[o.name] = (menuTally[o.name]||0) + o.qty; }));
+      const menuTotal = Object.values(menuTally).reduce((a,b)=>a+b,0);
+      const menuRank = Object.entries(menuTally)
+        .map(([name, n]) => ({ name, n }))
+        .sort((a,b) => b.n - a.n);
+      const rankRow = (name, n, total) => {
+        const pct = total ? Math.round(n / total * 100) : 0;
+        return `<div class="rank-item">
+          <div class="rank-item-name">${esc(name)}</div>
+          <div class="rank-item-bar-wrap"><div class="rank-item-bar" style="width:${pct}%"></div></div>
+          <div class="rank-item-pct">${pct}%</div>
+        </div>`;
+      };
+
+      document.getElementById('customer-panel-name').textContent = c.name;
+
+      const infoTab = `
         ${canRedeem ? `<div class="pos-redeem-alert" style="margin-bottom:1rem">
           <span style="font-size:1.1rem">✦</span>
           <span>已達授名儀兌換條件（名痕 666 pt ＋ 累計消費 33,333,333 Gil）。
-            <button class="btn btn-gold btn-sm" style="margin-left:.6rem" onclick="redeemUltimate('${id}');closeModal('modal-profile')">標記兌換</button>
+            <button class="btn btn-gold btn-sm" style="margin-left:.6rem" onclick="redeemUltimate('${id}');closeCustomer()">標記兌換</button>
           </span></div>` : ''}
         ${!c.hasRedeemedUltimate && !canRedeem && ((c.pointsTotal||0) > 0 || totalSpend > 0) ? `
         <div class="pos-redeem-alert" style="border-color:var(--border);background:rgba(0,0,0,.03);margin-bottom:1rem">
@@ -3185,16 +3232,37 @@
           ${c.hasRedeemedUltimate ? `<div class="pos-stat" style="border-color:rgba(192,80,80,.3)"><span class="pos-stat-val" style="color:var(--red)">已兌換</span><span class="pos-stat-lbl">授名儀</span></div>` : ''}
         </div>
         <div class="pos-card" style="margin-bottom:1rem">
-          <div class="pos-card-title">基本資料</div>
+          <div class="pos-card-title">會眾資訊</div>
           <div class="pos-info-grid">
             <div><div class="pos-info-lbl">角色名稱 <span style="font-size:11px;opacity:.5">（點擊複製 ID@伺服器）</span></div><div class="pos-info-val copyable" onclick="copyToClip('${esc(c.name)}@${esc(c.server||'')}',this)">${esc(c.name)}</div></div>
             <div><div class="pos-info-lbl">Discord <span style="font-size:11px;opacity:.5">（點擊複製）</span></div><div class="pos-info-val${c.discord?' copyable':''}" ${c.discord?`onclick="copyToClip('${esc(c.discord)}',this)"`:''}">${esc(c.discord||'—')}</div></div>
             <div><div class="pos-info-lbl">伺服器</div><div class="pos-info-val">${esc(c.server||'—')}</div></div>
             <div><div class="pos-info-lbl">聯絡方式</div><div class="pos-info-val">${esc(c.contact||'—')}</div></div>
-            ${c.notes ? `<div style="grid-column:1/-1"><div class="pos-info-lbl">備註</div><div class="pos-info-val">${esc(c.notes)}</div></div>` : ''}
+            <div style="grid-column:1/-1"><div class="pos-info-lbl">會眾類型</div><div class="pos-info-val">${c.hasRedeemedUltimate ? '授名會眾' : '一般會眾'}</div></div>
           </div>
         </div>
+        <div class="pos-card" style="margin-bottom:1rem">
+          <div class="pos-card-title">朝聖統計</div>
+          <div class="pos-info-grid">
+            <div><div class="pos-info-lbl">總朝聖次數</div><div class="pos-info-val">${cv.length} 次</div></div>
+            <div><div class="pos-info-lbl">平均消費金額</div><div class="pos-info-val">${avgSpend.toLocaleString()} Gil</div></div>
+            <div style="grid-column:1/-1"><div class="pos-info-lbl">上次朝聖日</div><div class="pos-info-val">${esc(lastVisit)}</div></div>
+          </div>
+        </div>
+        <div class="pos-card" style="margin-bottom:1rem">
+          <div class="pos-card-title">服務選擇率</div>
+          ${svcRank.length ? svcRank.map(s => rankRow(s.name, s.n, svcTotal)).join('') : `<div style="font-size:13px;color:var(--dim);text-align:center;padding:.5rem 0">尚無資料</div>`}
+        </div>
         <div class="pos-card">
+          <div class="pos-card-title">餐點選擇率</div>
+          ${menuRank.length ? menuRank.map(s => rankRow(s.name, s.n, menuTotal)).join('') : `<div style="font-size:13px;color:var(--dim);text-align:center;padding:.5rem 0">尚無點餐紀錄</div>`}
+        </div>`;
+
+      const noteTab = c.notes
+        ? `<div class="pos-card"><div class="pos-card-title">RP 備註</div><div class="pos-info-val" style="white-space:pre-wrap;line-height:1.7">${esc(c.notes)}</div></div>`
+        : `<div style="font-size:13px;color:var(--dim);text-align:center;padding:2rem 0">尚無 RP 備註</div>`;
+
+      const histTab = `<div class="pos-card">
           <div class="pos-card-title">到訪紀錄</div>
           ${cv.length === 0
             ? `<div style="font-size:14px;color:var(--dim);text-align:center;padding:.5rem 0">尚無紀錄</div>`
@@ -3204,7 +3272,7 @@
               const groups = {};
               cv.forEach(v => { const d = v.date||'—'; if (!groups[d]) groups[d]=[]; groups[d].push(v); });
               const sortedDates = Object.keys(groups).sort((a,b) => b.localeCompare(a));
-              return `<table class="pos-table">
+              return `<div style="overflow-x:auto"><table class="pos-table">
               <thead><tr>
                 <th>場次</th><th>類型</th><th>指名</th><th>使徒</th>
                 <th>服務</th><th>點餐</th><th>金額</th><th>名痕</th>
@@ -3239,7 +3307,7 @@
                     <div style="display:flex;gap:.35rem;margin-top:4px;flex-wrap:wrap">
                       ${v.date === _today && isNomenVisit && !visits.some(x=>x.customerId===v.customerId&&x.date===_today&&x.id!==v.id&&isNomenRecord(x)&&(x.time||'')>(v.time||'')) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="addOvertime('${v.id}')">加時</button>` : ''}
                       ${v.date === _today ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="openAddTipModal('${v.id}','${id}')">＋ 打賞</button>` : ''}
-                      ${isEditableVisit(v) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="closeModal('modal-profile');openEditVisit('${v.id}','${id}')">編輯</button>` : ''}
+                      ${isEditableVisit(v) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="closeCustomer();openEditVisit('${v.id}','${id}')">編輯</button>` : ''}
                       ${v.date === _today ? `<button class="btn btn-sm" style="font-size:11px;padding:.15rem .45rem;color:var(--red);border:1px solid rgba(192,80,80,.35);background:rgba(192,80,80,.08)" onclick="deleteVisit('${v.id}','${id}')">刪除</button>` : ''}
                     </div>
                   </td>
@@ -3250,10 +3318,18 @@
                   </td>
                 </tr>`;}).join('')}`;
               }).join('')}</tbody>
-            </table>`;
+            </table></div>`;
             })()}
         </div>`;
-      document.getElementById('modal-profile').classList.add('open');
+
+      document.getElementById('customer-panel-body').innerHTML = `
+        <div class="panel-tabbar">
+          <button class="panel-tab ${_customerTab==='info'?'on':''}" onclick="setCustomerTab('info')">顧客資訊</button>
+          <button class="panel-tab ${_customerTab==='note'?'on':''}" onclick="setCustomerTab('note')">RP 備註</button>
+          <button class="panel-tab ${_customerTab==='hist'?'on':''}" onclick="setCustomerTab('hist')">到訪紀錄</button>
+        </div>
+        ${_customerTab === 'info' ? infoTab : _customerTab === 'note' ? noteTab : histTab}
+      `;
     }
 
     // ────────────────────────────────────────────────────────────
