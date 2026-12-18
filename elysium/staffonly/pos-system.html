@@ -194,15 +194,6 @@
     .tag-spec    { background: rgba(90,170,122,.18); color: var(--green); }
     .tag-unspec  { background: rgba(0,0,0,.07); color: #aaa; }
 
-    /* Event items in modal */
-    .event-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: .65rem .15rem;
-      border-bottom: 1px solid var(--border);
-    }
-    .event-item.active-event { border-left: 2px solid var(--gold); padding-left: .6rem; }
     .event-badge {
       display: inline-block;
       padding: 2px 7px;
@@ -483,6 +474,21 @@
       overflow-y: auto;
       padding-right: .25rem;
     }
+
+    /* ── 側邊面板（跟草稿一致，從右側滑入，用來取代原本佔版面的整頁表單，例如新增活動） ── */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 150; display: none; align-items: stretch; justify-content: flex-end; }
+    .overlay.show { display: flex; }
+    .panel { width: min(420px, 100%); background: var(--bg); border-left: 1px solid var(--border); padding: 1.2rem 1.3rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.4rem; }
+    .panel-hdr { display: flex; align-items: center; justify-content: space-between; }
+    .panel-title { font-family: 'Noto Serif TC', serif; font-size: 1.05rem; color: var(--gold); letter-spacing: .08em; }
+    .panel-close { background: none; border: none; color: var(--dim); font-size: 1.1rem; line-height: 1; padding: .2rem; }
+    .panel-close:hover { color: var(--text); }
+    .step-lbl { font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-bottom: .5rem; display: flex; align-items: center; gap: .4rem; }
+    .step-num { width: 18px; height: 18px; border-radius: 50%; background: var(--gold-dim); color: var(--gold); font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .panel-confirm { margin: auto -1.3rem -1.2rem; position: sticky; bottom: -1.2rem; background: var(--bg); border-top: 1px solid var(--border); padding: .85rem 1.3rem 1.2rem; }
+    .btn-confirm { width: 100%; background: var(--gold); color: #fff; border: none; border-radius: 8px; padding: .75rem; font-family: 'Noto Serif TC', serif; font-size: .92rem; letter-spacing: .05em; }
+    .btn-confirm:hover { opacity: .88; }
+    @media (max-width: 480px) { .panel { width: 100%; } }
 
     /* Nav tabs：跟草稿的 .tabbar／.tab 完全一致（serif 字體、不平均撐開、無底色） */
     .pos-nav { display: flex; gap: .4rem; border-bottom: 1px solid var(--border); flex-shrink: 0; }
@@ -824,6 +830,86 @@
       <div id="order-peek-list"></div>
       <div class="modal-actions">
         <button class="btn btn-outline" onclick="closeOrderPeek()">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新增活動 面板 -->
+  <div class="overlay" id="promo-overlay" onclick="if(event.target===this) closeNewPromo()">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title">新增活動</div>
+        <button class="panel-close" onclick="closeNewPromo()">✕</button>
+      </div>
+      <div>
+        <div class="step-lbl"><span class="step-num">1</span>活動名稱</div>
+        <input class="pos-input" id="ev-name" type="text" placeholder="例：週年慶特別活動" style="width:100%">
+      </div>
+      <div>
+        <div class="step-lbl"><span class="step-num">2</span>名痕倍率</div>
+        <div id="ev-mult-drum" style="display:inline-flex;flex-direction:column;align-items:stretch;width:64px;border:1px solid var(--border);border-radius:6px;background:var(--card);overflow:hidden;cursor: url('../image/arr-cursors/arr-small-resize-ver.cur'), ns-resize;user-select:none;text-align:center">
+          <div onclick="drumScroll(-1)" style="padding:.35rem 0;font-size:12px;color:var(--dim);opacity:.6">1</div>
+          <div style="padding:.4rem 0;font-size:1.05rem;color:var(--gold);font-weight:700;background:rgba(180,150,80,.08);border-top:1px solid rgba(180,150,80,.2);border-bottom:1px solid rgba(180,150,80,.2)">×2</div>
+          <div onclick="drumScroll(1)"  style="padding:.35rem 0;font-size:12px;color:var(--dim);opacity:.6">3</div>
+        </div>
+        <input type="hidden" id="ev-mult" value="2">
+      </div>
+      <div>
+        <div class="step-lbl"><span class="step-num">3</span>活動類型</div>
+        <div class="toggle-group" style="margin-bottom:.7rem">
+          <button class="toggle-btn on" id="evtype-fixed" onclick="setEvType('fixed')">固定活動</button>
+          <button class="toggle-btn"    id="evtype-timed" onclick="setEvType('timed')">期間活動</button>
+        </div>
+        <div id="ev-fixed-date">
+          <div class="toggle-group" style="margin-bottom:.7rem">
+            <button class="toggle-btn on" id="evfixed-monthly" onclick="setFixedType('monthly')">每月</button>
+            <button class="toggle-btn"   id="evfixed-yearly"  onclick="setFixedType('yearly')">每年</button>
+          </div>
+          <div id="ev-fixed-monthly" class="pos-form-grid">
+            <div>
+              <label class="pos-lbl">日期</label>
+              <select class="pos-select" id="ev-month-day">
+                <option value="">不指定（全月）</option>
+                <option value="1">1 日</option><option value="2">2 日</option><option value="3">3 日</option><option value="4">4 日</option><option value="5">5 日</option><option value="6">6 日</option><option value="7">7 日</option><option value="8">8 日</option><option value="9">9 日</option><option value="10">10 日</option><option value="11">11 日</option><option value="12">12 日</option><option value="13">13 日</option><option value="14">14 日</option><option value="15">15 日</option><option value="16">16 日</option><option value="17">17 日</option><option value="18">18 日</option><option value="19">19 日</option><option value="20">20 日</option><option value="21">21 日</option><option value="22">22 日</option><option value="23">23 日</option><option value="24">24 日</option><option value="25">25 日</option><option value="26">26 日</option><option value="27">27 日</option><option value="28">28 日</option><option value="29">29 日</option><option value="30">30 日</option><option value="31">31 日</option>
+              </select>
+            </div>
+          </div>
+          <div id="ev-fixed-yearly" style="display:none" class="pos-form-grid">
+            <div>
+              <label class="pos-lbl">月份</label>
+              <select class="pos-select" id="ev-year-month">
+                <option value="1">1 月</option><option value="2">2 月</option><option value="3">3 月</option><option value="4">4 月</option><option value="5">5 月</option><option value="6">6 月</option><option value="7">7 月</option><option value="8">8 月</option><option value="9">9 月</option><option value="10">10 月</option><option value="11">11 月</option><option value="12">12 月</option>
+              </select>
+            </div>
+            <div>
+              <label class="pos-lbl">日期</label>
+              <select class="pos-select" id="ev-year-day">
+                <option value="1">1 日</option><option value="2">2 日</option><option value="3">3 日</option><option value="4">4 日</option><option value="5">5 日</option><option value="6">6 日</option><option value="7">7 日</option><option value="8">8 日</option><option value="9">9 日</option><option value="10">10 日</option><option value="11">11 日</option><option value="12">12 日</option><option value="13">13 日</option><option value="14">14 日</option><option value="15">15 日</option><option value="16">16 日</option><option value="17">17 日</option><option value="18">18 日</option><option value="19">19 日</option><option value="20">20 日</option><option value="21">21 日</option><option value="22">22 日</option><option value="23">23 日</option><option value="24">24 日</option><option value="25">25 日</option><option value="26">26 日</option><option value="27">27 日</option><option value="28">28 日</option><option value="29">29 日</option><option value="30">30 日</option><option value="31">31 日</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="ev-date-range" style="display:none">
+          <label class="pos-lbl">活動期間</label>
+          <div class="dr-wrap" id="ev-dr-wrap">
+            <div class="dr-display" id="ev-dr-display" onclick="drToggle()">
+              <span id="ev-dr-txt" style="color:var(--dim)">選擇日期區間</span>
+              <span style="color:var(--dim);font-size:11px">▼</span>
+            </div>
+            <div class="dr-popup" id="ev-dr-popup" style="display:none">
+              <div id="ev-dr-cal"></div>
+            </div>
+          </div>
+          <input type="hidden" id="ev-start">
+          <input type="hidden" id="ev-end">
+        </div>
+      </div>
+      <div>
+        <div class="step-lbl"><span class="step-num">4</span>備註說明（選填）</div>
+        <input class="pos-input" id="ev-desc" type="text" placeholder="活動說明" style="width:100%">
+      </div>
+      <div class="panel-confirm">
+        <button class="btn-confirm" onclick="addEvent()">建立活動</button>
       </div>
     </div>
   </div>
@@ -2120,11 +2206,8 @@
 
     function showActivityPage() {
       activeId = null;
-      _fixedType = 'monthly';
-      _drumMult = 2;
       renderSidebar();
-      const fixed = events.filter(e => e.type==='fixed');
-      const timed = events.filter(e => e.type==='timed');
+      const all = events.slice().sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
 
       document.getElementById('pos-content').innerHTML = `
         <div style="max-width:760px;width:100%;margin:0 auto">
@@ -2132,100 +2215,36 @@
           <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">名痕加成</span>
           <button class="btn btn-outline" onclick="backToCustomers()">← 返回客戶</button>
         </div>
-
-        <!-- 新增活動 -->
-        <div class="pos-card">
-          <div class="pos-card-title">新增活動</div>
-          <div style="margin-bottom:.85rem">
-            <label class="pos-lbl">活動名稱 *</label>
-            <div style="display:flex;align-items:center;gap:.75rem;margin-top:.3rem">
-              <input class="pos-input" id="ev-name" type="text" placeholder="例：週年慶特別活動" style="flex:0 0 260px">
-              <div style="display:flex;align-items:center;gap:.4rem;flex-shrink:0">
-                <span style="font-size:12px;color:var(--dim);white-space:nowrap">名痕倍率</span>
-                <div id="ev-mult-drum" style="display:inline-flex;flex-direction:column;align-items:stretch;width:64px;border:1px solid var(--border);border-radius:6px;background:var(--card);overflow:hidden;cursor: url('../image/arr-cursors/arr-small-resize-ver.cur'), ns-resize;user-select:none;text-align:center">
-                  <div onclick="drumScroll(-1)" style="padding:.35rem 0;font-size:12px;color:var(--dim);opacity:.6">${_drumMult - 1}</div>
-                  <div style="padding:.4rem 0;font-size:1.05rem;color:var(--gold);font-weight:700;background:rgba(180,150,80,.08);border-top:1px solid rgba(180,150,80,.2);border-bottom:1px solid rgba(180,150,80,.2)">×${_drumMult}</div>
-                  <div onclick="drumScroll(1)"  style="padding:.35rem 0;font-size:12px;color:var(--dim);opacity:.6">${_drumMult + 1}</div>
-                </div>
-              </div>
-              <input type="hidden" id="ev-mult" value="${_drumMult}">
-            </div>
-          </div>
-          <div style="margin-bottom:.85rem">
-            <label class="pos-lbl" style="margin-bottom:.4rem">活動類型</label>
-            <div class="toggle-group" style="max-width:280px">
-              <button class="toggle-btn on" id="evtype-fixed" onclick="setEvType('fixed')">固定活動</button>
-              <button class="toggle-btn"    id="evtype-timed" onclick="setEvType('timed')">期間活動</button>
-            </div>
-          </div>
-          <div id="ev-fixed-date" style="margin-bottom:.85rem">
-            <label class="pos-lbl" style="margin-bottom:.4rem">循環週期</label>
-            <div class="toggle-group" style="max-width:280px;margin-bottom:.7rem">
-              <button class="toggle-btn on" id="evfixed-monthly" onclick="setFixedType('monthly')">每月</button>
-              <button class="toggle-btn"   id="evfixed-yearly"  onclick="setFixedType('yearly')">每年</button>
-            </div>
-            <div id="ev-fixed-monthly" class="pos-form-grid" style="max-width:280px">
-              <div>
-                <label class="pos-lbl">日期</label>
-                <select class="pos-select" id="ev-month-day">
-                  <option value="">不指定（全月）</option>
-                  ${Array.from({length:31},(_,i)=>`<option value="${i+1}">${i+1} 日</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <div id="ev-fixed-yearly" style="display:none" class="pos-form-grid" style="max-width:280px">
-              <div>
-                <label class="pos-lbl">月份</label>
-                <select class="pos-select" id="ev-year-month">
-                  ${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1} 月</option>`).join('')}
-                </select>
-              </div>
-              <div>
-                <label class="pos-lbl">日期</label>
-                <select class="pos-select" id="ev-year-day">
-                  ${Array.from({length:31},(_,i)=>`<option value="${i+1}">${i+1} 日</option>`).join('')}
-                </select>
-              </div>
-            </div>
-          </div>
-          <div id="ev-date-range" style="display:none;margin-bottom:.85rem">
-            <label class="pos-lbl">活動期間</label>
-            <div class="dr-wrap" id="ev-dr-wrap">
-              <div class="dr-display" id="ev-dr-display" onclick="drToggle()">
-                <span id="ev-dr-txt" style="color:var(--dim)">選擇日期區間</span>
-                <span style="color:var(--dim);font-size:11px">▼</span>
-              </div>
-              <div class="dr-popup" id="ev-dr-popup" style="display:none">
-                <div id="ev-dr-cal"></div>
-              </div>
-            </div>
-            <input type="hidden" id="ev-start">
-            <input type="hidden" id="ev-end">
-          </div>
-          <div style="margin-bottom:.85rem">
-            <label class="pos-lbl">備註說明（選填）</label>
-            <input class="pos-input" id="ev-desc" type="text" placeholder="活動說明">
-          </div>
-          <button class="btn btn-gold" onclick="addEvent()">建立活動</button>
+        <div style="display:flex;justify-content:flex-end;margin-bottom:1rem">
+          <button class="btn btn-gold" onclick="openNewPromo()">＋ 新增活動</button>
         </div>
-
-        <!-- 固定活動 -->
-        <div class="info-section-title" style="margin-top:1.1rem">固定活動</div>
-        <div id="ev-list-fixed">
-          ${renderEventGroup(fixed)}
-        </div>
-
-        <!-- 期間活動 -->
-        <div class="info-section-title" style="margin-top:1.1rem">期間活動</div>
-        <div id="ev-list-timed">
-          ${renderEventGroup(timed)}
-        </div>
+        <div id="promo-list">${renderPromoList(all)}</div>
         </div>`;
+    }
 
-      // 記住上次選的類型
-      if (window._evType) setEvType(window._evType);
+    // ── 新增活動面板（表單是靜態 HTML，見 #promo-overlay，這裡只負責開關與重設） ──
+    function openNewPromo() {
+      _evType = 'fixed'; _fixedType = 'monthly'; _drumMult = 2;
+      document.getElementById('ev-name').value = '';
+      document.getElementById('ev-desc').value = '';
+      document.getElementById('ev-mult').value = 2;
       const drum = document.getElementById('ev-mult-drum');
-      if (drum) drum.addEventListener('wheel', e => { e.preventDefault(); drumScroll(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+      if (drum) {
+        drum.children[0].textContent = 1;
+        drum.children[1].textContent = '×2';
+        drum.children[2].textContent = 3;
+        if (!drum._wheelBound) {
+          drum.addEventListener('wheel', e => { e.preventDefault(); drumScroll(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+          drum._wheelBound = true;
+        }
+      }
+      drReset();
+      setEvType('fixed');
+      setFixedType('monthly');
+      document.getElementById('promo-overlay').classList.add('show');
+    }
+    function closeNewPromo() {
+      document.getElementById('promo-overlay').classList.remove('show');
     }
 
     // ── Date range picker ──
@@ -2522,8 +2541,8 @@
       if (bt) bt.className = 'toggle-btn' + (t==='timed'?' on':'');
     }
 
-    function renderEventGroup(list) {
-      if (!list.length) return `<div style="font-size:14px;color:var(--dim);text-align:center;padding:.3rem 0">尚無活動</div>`;
+    function renderPromoList(list) {
+      if (!list.length) return `<div style="font-size:14px;color:var(--dim);text-align:center;padding:1rem 0">尚無活動</div>`;
       const today = getBusinessDate();
       return list.map(e => {
         const on = isEventActive(e);
@@ -2538,26 +2557,17 @@
           else statusLabel = isEventActive(e) ? '進行中' : '未到日期';
         }
         const statusColor = statusLabel==='進行中' ? 'var(--green)' : 'var(--dim)';
-        let scheduleLabel = '';
-        if (e.type==='fixed' && e.active) {
-          if (e.fixedType==='monthly' && e.monthDay)
-            scheduleLabel = `<div style="font-size:13px;color:var(--dim);margin-top:3px">每月 ${e.monthDay} 日</div>`;
-          else if (e.fixedType==='yearly' && e.yearMonth && e.yearDay)
-            scheduleLabel = `<div style="font-size:13px;color:var(--dim);margin-top:3px">每年 ${e.yearMonth} 月 ${e.yearDay} 日</div>`;
-        }
+        let scheduleLabel = e.type==='fixed' ? '固定活動' : '期間活動';
+        if (e.type==='fixed' && e.fixedType==='monthly' && e.monthDay) scheduleLabel += ` ・ 每月 ${e.monthDay} 日`;
+        else if (e.type==='fixed' && e.fixedType==='yearly' && e.yearMonth && e.yearDay) scheduleLabel += ` ・ 每年 ${e.yearMonth} 月 ${e.yearDay} 日`;
+        else if (e.type==='timed' && (e.startDate||e.endDate)) scheduleLabel += ` ・ ${e.startDate||'—'} ～ ${e.endDate||'—'}`;
         return `
-        <div class="event-item${on?' active-event':''}">
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
-              <span style="font-size:15px;font-weight:500">${esc(e.name)}</span>
-              <span class="event-badge">×${e.multiplier}</span>
-              <span style="font-size:12px;color:${statusColor}">${statusLabel}</span>
-            </div>
-            ${scheduleLabel}
-            ${e.type==='timed' && (e.startDate||e.endDate) ? `<div style="font-size:15px;color:var(--dim);margin-top:3px">${e.startDate||'—'} ～ ${e.endDate||'—'}</div>` : ''}
-            ${e.desc ? `<div style="font-size:15px;color:var(--dim);margin-top:2px">${esc(e.desc)}</div>` : ''}
+        <div class="promo-card${on?' on':''}${e.active?'':' off'}">
+          <div style="min-width:0">
+            <span class="promo-name">${esc(e.name)}</span><span class="promo-mult">×${e.multiplier}</span>
+            <div class="promo-sub">${scheduleLabel} ・ <span style="color:${statusColor}">${statusLabel}</span>${e.desc ? ` ・ ${esc(e.desc)}` : ''}</div>
           </div>
-          <div style="display:flex;gap:.4rem;flex-shrink:0;margin-left:.75rem">
+          <div style="display:flex;gap:.4rem;flex-shrink:0">
             <button class="btn btn-outline btn-sm" onclick="toggleEvent('${e.id}')">${e.active?'停用':'啟用'}</button>
             <button class="btn btn-sm" style="border:1px solid rgba(192,80,80,.3);color:var(--red);background:transparent" onclick="deleteEvent('${e.id}')">刪除</button>
           </div>
@@ -2588,6 +2598,7 @@
       }
       events.push(ev);
       save('pos_events', events);
+      closeNewPromo();
       showActivityPage();
     }
 
