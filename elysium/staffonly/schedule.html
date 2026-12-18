@@ -43,8 +43,7 @@
     .user-badge-name { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 80px; }
 
     /* ── Main ── */
-    .main { flex: 1; padding: 1rem 1.5rem; max-width: 1400px; width: 100%; margin: 0 auto; }
-    .schedule-view-wrap { max-width: 760px; margin: 0 auto; }
+    .main { flex: 1; padding: 1rem 1.5rem; max-width: 1000px; width: 100%; margin: 0 auto; }
 
     /* ── Tabs ── */
     .tab-row { display: flex; gap: .5rem; margin-bottom: .85rem; border-bottom: 1px solid var(--border); padding-bottom: .7rem; }
@@ -695,11 +694,9 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
 
     document.getElementById('main').innerHTML = `
       ${isAdmin() ? tabBar() : ''}
-      <div class="schedule-view-wrap">
-        <div class="top-cards">${buildAnnoHtml()}${buildBizSumHtml()}</div>
-        ${schedSubTabBar()}
-        <div class="cal-tab-content">${content}</div>
-      </div>`;
+      <div class="top-cards">${buildAnnoHtml()}${buildBizSumHtml()}</div>
+      ${schedSubTabBar()}
+      <div class="cal-tab-content">${content}</div>`;
     applyPendingVisuals();
   }
 
