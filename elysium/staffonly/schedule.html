@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&family=Noto+Sans+TC:wght@300;400;500&display=swap" rel="stylesheet">
 
-  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
   <style>
     :root {
       --gold:     #9c7a35;
@@ -207,6 +206,10 @@
     .detail-action:disabled { opacity: .5; cursor: url('../image/arr-cursors/arr-small-forbidden.cur'), not-allowed; }
     .detail-action.pending { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
     .detail-static-note { flex-shrink: 0; font-size: 11.5px; color: var(--dim); }
+    .detail-full-slot { padding: .7rem .8rem; background: var(--card); border-bottom: 1px solid var(--border); }
+    .detail-full-slot:last-child { border-bottom: none; }
+    .detail-full-hdr { font-size: 12px; color: var(--gold); margin-bottom: .4rem; display: flex; align-items: center; gap: .5rem; }
+    .detail-full-hdr .cnt { color: var(--dim); font-weight: 400; font-size: 11px; }
     .detail-row.mine { background: #eef4f1; }
     .detail-row.mine .detail-time { color: var(--green); }
     .detail-row.leave { background: #f8f0ef; }
@@ -233,16 +236,6 @@
     .panel-time-lbl { font-size: 11px; color: var(--text); }
     .panel-time-leave-tag { font-size: 10px; color: var(--red); margin-left: .3rem; opacity: .85; }
     .panel-empty { font-size: 12px; color: var(--dim); }
-
-    /* ── Export table ── */
-    .export-wrap { overflow: auto; max-height: calc(80vh - 160px); }
-    .export-tbl { border-collapse: collapse; font-size: 12px; width: 100%; }
-    .export-tbl th { background: var(--panel); border: 1px solid var(--border); padding: .42rem .75rem; color: var(--gold); font-weight: 500; white-space: nowrap; text-align: center; }
-    .export-tbl td { background: var(--bg); border: 1px solid var(--border); padding: .38rem .65rem; vertical-align: top; }
-    .export-tbl .date-col { text-align: center; white-space: nowrap; color: var(--gold); font-family: 'Noto Serif TC', serif; font-size: 12px; }
-    .export-tbl .biz-row td { border-top: 2px solid rgba(90,170,122,.35); }
-    .export-person { display: block; font-size: 11px; line-height: 1.75; color: var(--text); }
-    .export-person.leave { color: var(--red); text-decoration: line-through; opacity: .65; }
 
     /* ── Segmented toggle (modals) ── */
     .seg-row { display: flex; }
@@ -451,19 +444,6 @@
     <div class="modal-actions">
       <button class="btn btn-outline btn-sm" onclick="closeBulkModal()">取消</button>
       <button class="btn btn-gold btn-sm" onclick="confirmBulk()">確認排班</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── 排班總表 匯出 modal ── -->
-<div class="modal-overlay" id="modal-export" onclick="if(event.target===this)closeExportModal()">
-  <div class="modal-box" style="width:720px;max-width:95vw">
-    <div class="modal-title">排班總表 · <span id="export-month-label"></span></div>
-    <div class="export-wrap" id="export-table-wrap"></div>
-    <div style="font-size:11px;color:var(--dim);margin:.55rem 0 0">★ 預定營業日</div>
-    <div class="modal-actions">
-      <button class="btn btn-outline btn-sm" onclick="closeExportModal()">關閉</button>
-      <button class="btn btn-gold btn-sm" onclick="downloadScheduleImg()">⬇ 下載圖片</button>
     </div>
   </div>
 </div>
@@ -686,12 +666,9 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
 
   // ── Schedule view ─────────────────────────────────────────────
   function schedSubTabBar() {
-    return `<div style="display:flex;justify-content:space-between;align-items:flex-end">
-      <div class="sub-tab-row">
-        <button class="sub-tab-btn${scheduleSubTab==='personal'?' on':''}" onclick="setScheduleSubTab('personal')">個人班表</button>
-        <button class="sub-tab-btn${scheduleSubTab==='full'?' on':''}" onclick="setScheduleSubTab('full')">完整班表</button>
-      </div>
-      <button class="btn btn-outline btn-xs" onclick="openExportModal()" style="margin-bottom:1px;font-size:11px;position:relative;top:0">排班總表 ↗</button>
+    return `<div class="sub-tab-row">
+      <button class="sub-tab-btn${scheduleSubTab==='personal'?' on':''}" onclick="setScheduleSubTab('personal')">個人班表</button>
+      <button class="sub-tab-btn${scheduleSubTab==='full'?' on':''}" onclick="setScheduleSubTab('full')">完整班表</button>
     </div>`;
   }
 
@@ -899,25 +876,17 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
       ? `<button class="detail-manage-btn" onclick="openDayModal('${date}')">管理員：編輯此日 ▸</button>`
       : '';
 
+    if (scheduleSubTab === 'full') {
+      return `<div class="detail">
+        <div class="detail-hdr"><span>${label} 明細</span>${manageBtn}</div>
+        ${buildFullRosterBody(date)}
+      </div>`;
+    }
+
     const rows = TIME_SLOTS.map(t => {
       const k     = `${date}_${sKey(t)}`;
       const entry = schedData[k] || {};
       const count = Object.values(entry).filter(p => !p.isLeave).length;
-
-      if (scheduleSubTab === 'full') {
-        const people = Object.values(entry);
-        const peopleHtml = people.length
-          ? people.map(p => `<span style="display:inline-flex;align-items:center;gap:.3rem;margin:0 .6rem .2rem 0;${p.isLeave?'opacity:.55':''}">
-              <span style="font-weight:500;${p.isLeave?'text-decoration:line-through;color:var(--red)':''}">${esc(p.displayName)}</span>
-              <span style="font-size:11px;color:var(--dim)">${ROLE_LABEL[p.role]||''}${p.apostleTag?' · '+esc(p.apostleTag):''}</span>
-              ${p.isLeave ? '<span style="font-size:11px;color:var(--red)">請假</span>' : ''}
-            </span>`).join('')
-          : '<span style="color:var(--dim)">尚無排班</span>';
-        return `<div class="detail-row">
-          <div class="detail-time">${t}</div>
-          <div class="detail-status" style="white-space:normal;flex-wrap:wrap;display:flex">${peopleHtml}</div>
-        </div>`;
-      }
 
       const myEntry = currentUser ? entry[currentUser.uid] : null;
       const mine    = !!myEntry && !myEntry.isLeave;
@@ -954,6 +923,30 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
       <div class="detail-hdr"><span>${label} 明細</span>${manageBtn}</div>
       ${rows}
     </div>`;
+  }
+
+  // 完整班表：唯讀列出每個時段的全部人員，不給操作
+  function buildFullRosterBody(date) {
+    return TIME_SLOTS.map(t => {
+      const entry  = schedData[`${date}_${sKey(t)}`] || {};
+      const people = Object.values(entry);
+      const activeCount = people.filter(p => !p.isLeave).length;
+      const rows = people.length
+        ? people.map(p => `
+            <div class="person-row"${p.isLeave ? ' style="opacity:.6"' : ''}>
+              <span style="display:flex;align-items:center">
+                <span class="p-dot${p.isLeave ? ' leave' : ''}"></span>
+                <span style="${p.isLeave?'text-decoration:line-through;color:var(--red)':''}">${esc(p.displayName)}</span>
+                <span style="font-size:11px;color:var(--dim);margin-left:.4rem">${ROLE_LABEL[p.role]||''}${p.apostleTag?' · '+esc(p.apostleTag):''}</span>
+                ${p.isLeave ? '<span style="font-size:11px;color:var(--red);margin-left:.35rem">請假</span>' : ''}
+              </span>
+            </div>`).join('')
+        : '<div style="font-size:12px;color:var(--dim);padding:.2rem 0">尚無排班</div>';
+      return `<div class="detail-full-slot">
+        <div class="detail-full-hdr">${t}<span class="cnt">共 ${activeCount} 人</span></div>
+        ${rows}
+      </div>`;
+    }).join('');
   }
 
   function prevMonth() {
@@ -1629,65 +1622,6 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     showToast('已恢復排班');
   }
 
-  // ── Export ────────────────────────────────────────────────────
-  function openExportModal() {
-    document.getElementById('export-month-label').textContent = `${viewYear}年${viewMonth + 1}月`;
-    document.getElementById('export-table-wrap').innerHTML = buildExportTable();
-    document.getElementById('modal-export').classList.add('open');
-  }
-
-  function closeExportModal() {
-    document.getElementById('modal-export').classList.remove('open');
-  }
-
-  function buildExportTable() {
-    const monthPrefix = `${viewYear}-${pad(viewMonth + 1)}`;
-    const datesSet = new Set();
-    for (const key of Object.keys(schedData)) {
-      if (!key.startsWith(monthPrefix)) continue;
-      if (!Object.keys(schedData[key]).length) continue;
-      datesSet.add(key.slice(0, 10));
-    }
-    if (!datesSet.size) return '<div style="color:var(--dim);font-size:13px;padding:.5rem 0">本月尚無排班資料</div>';
-    const dates = [...datesSet].sort();
-    const header = `<tr><th>日期</th>${TIME_SLOTS.map(t => `<th>${t}</th>`).join('')}</tr>`;
-    const rows = dates.map(date => {
-      const dt     = new Date(date + 'T00:00:00');
-      const isBiz  = !!bizStatus[date]?.isOpen;
-      const mo     = dt.getMonth() + 1;
-      const d      = dt.getDate();
-      const wd     = WD_FULL[dt.getDay()];
-      const dLabel = `${mo}/${d}（${wd}）${isBiz ? ' ★' : ''}`;
-      const cells  = TIME_SLOTS.map(t => {
-        const people = Object.values(schedData[`${date}_${sKey(t)}`] || {});
-        if (!people.length) return '<td></td>';
-        return `<td>${people.map(p =>
-          `<span class="export-person${p.isLeave?' leave':''}">${esc(p.displayName)}${p.isLeave?' (請假)':''}</span>`
-        ).join('')}</td>`;
-      }).join('');
-      return `<tr${isBiz?' class="biz-row"':''}><td class="date-col">${dLabel}</td>${cells}</tr>`;
-    }).join('');
-    return `<table class="export-tbl">${header}${rows}</table>`;
-  }
-
-  async function downloadScheduleImg() {
-    const el = document.getElementById('export-table-wrap');
-    el.style.maxHeight = 'none';
-    el.style.overflow  = 'visible';
-    try {
-      const canvas = await window.html2canvas(el, { backgroundColor: '#f3f1ee', scale: 2, useCORS: true });
-      const a = document.createElement('a');
-      a.download = `安息地排班_${viewYear}${pad(viewMonth + 1)}.png`;
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-    } catch(e) {
-      showToast('匯出失敗，請稍後再試');
-    } finally {
-      el.style.maxHeight = '';
-      el.style.overflow  = '';
-    }
-  }
-
   // ── Export globals for onclick handlers ──────────────────────
   Object.assign(window, {
     signInGoogle, doSignOut, doBootstrap, doRegister,
@@ -1698,7 +1632,6 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     openAnnoModal, closeAnnoModal, saveAnnouncement, clearAnnouncement,
     openBulkModal, closeBulkModal, confirmBulk, setBulkMode, toggleBulkDay, toggleBulkWeek, toggleBulkSlot,
     clearMonthSchedule, clearAllMonthSchedules, saveMemo,
-    openExportModal, closeExportModal, downloadScheduleImg,
     requestLeave, cancelLeave,
     approveStaff, rejectStaff, removeStaff, changeStaffRole,
     testWebhook,
