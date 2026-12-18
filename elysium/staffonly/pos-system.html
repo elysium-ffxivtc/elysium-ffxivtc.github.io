@@ -847,10 +847,10 @@
       </div>
       <div>
         <div class="step-lbl"><span class="step-num">2</span>名痕倍率</div>
-        <div id="ev-mult-drum" style="display:inline-flex;flex-direction:column;align-items:stretch;width:64px;border:1px solid var(--border);border-radius:6px;background:var(--card);overflow:hidden;cursor: url('../image/arr-cursors/arr-small-resize-ver.cur'), ns-resize;user-select:none;text-align:center">
-          <div onclick="drumScroll(-1)" style="padding:.35rem 0;font-size:12px;color:var(--dim);opacity:.6">1</div>
-          <div style="padding:.4rem 0;font-size:1.05rem;color:var(--gold);font-weight:700;background:rgba(180,150,80,.08);border-top:1px solid rgba(180,150,80,.2);border-bottom:1px solid rgba(180,150,80,.2)">×2</div>
-          <div onclick="drumScroll(1)"  style="padding:.35rem 0;font-size:12px;color:var(--dim);opacity:.6">3</div>
+        <div id="ev-mult-drum" style="display:inline-flex;flex-direction:row;align-items:stretch;border:1px solid var(--border);border-radius:6px;background:var(--card);overflow:hidden;cursor: url('../image/arr-cursors/arr-small-resize-hor.cur'), ew-resize;user-select:none;text-align:center">
+          <div onclick="drumScroll(-1)" style="padding:.5rem .75rem;font-size:12px;color:var(--dim);opacity:.6">1</div>
+          <div style="padding:.5rem .9rem;font-size:1.05rem;color:var(--gold);font-weight:700;background:rgba(180,150,80,.08);border-left:1px solid rgba(180,150,80,.2);border-right:1px solid rgba(180,150,80,.2)">×2</div>
+          <div onclick="drumScroll(1)"  style="padding:.5rem .75rem;font-size:12px;color:var(--dim);opacity:.6">3</div>
         </div>
         <input type="hidden" id="ev-mult" value="2">
       </div>
@@ -2211,9 +2211,8 @@
 
       document.getElementById('pos-content').innerHTML = `
         <div style="max-width:760px;width:100%;margin:0 auto">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+        <div style="margin-bottom:1.5rem">
           <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">名痕加成</span>
-          <button class="btn btn-outline" onclick="backToCustomers()">← 返回客戶</button>
         </div>
         <div style="display:flex;justify-content:flex-end;margin-bottom:1rem">
           <button class="btn btn-gold" onclick="openNewPromo()">＋ 新增活動</button>
@@ -3013,9 +3012,8 @@
       renderSidebar();
       document.getElementById('pos-content').innerHTML = `
         <div style="max-width:760px;width:100%;margin:0 auto">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+        <div style="margin-bottom:1.5rem">
           <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">人員管理</span>
-          <button class="btn btn-outline" onclick="backToCustomers()">← 返回客戶</button>
         </div>
 
         <div style="font-size:13px;color:var(--dim);margin-bottom:1rem">使徒資料的檢視/編輯請至 <a href="apostles.html" style="color:var(--gold)">使徒資料</a> 頁面。</div>
