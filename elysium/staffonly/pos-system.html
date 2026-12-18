@@ -1147,7 +1147,7 @@
       });
       db.ref('schedules').on('value', snap => {
         schedules = snap.val() ? Object.values(snap.val()) : [];
-        if (_uiInited && currentNav === 'settlement') { showSettlementPage(); initSettlementPilgrims(); }
+        if (_uiInited && currentNav === 'settlement') { showSettlementPage(); initSettlementPilgrims(); initSettlementHours(); }
       });
       const bizToday = getBusinessDate();
       db.ref('bizStatus/' + bizToday).on('value', snap => {
@@ -1209,7 +1209,7 @@
       renderSidebar();
       if      (currentNav === 'roster')     showRosterPage();
       else if (currentNav === 'stats')      showStatsPage();
-      else if (currentNav === 'settlement') { showSettlementPage(); initSettlementPilgrims(); }
+      else if (currentNav === 'settlement') { showSettlementPage(); initSettlementPilgrims(); initSettlementHours(); }
       else if (currentNav === 'staff')      showStaffPage();
       else if (currentNav === 'customer' && activeId) showProfile(activeId);
       else if (currentNav === 'customer' && !activeId) showBoardPage();
@@ -2976,7 +2976,7 @@
       } else if (tab === 'roster')     showRosterPage();
       else if (tab === 'stats')        showStatsPage();
       else if (tab === 'activity')     showActivityPage();
-      else if (tab === 'settlement')   { showSettlementPage(); initSettlementPilgrims(); }
+      else if (tab === 'settlement')   { showSettlementPage(); initSettlementPilgrims(); initSettlementHours(); }
       else if (tab === 'staff')        showStaffPage();
     }
 
@@ -3483,6 +3483,8 @@
     ];
     let _svItems = { holy_water: {price:0,qty:1}, white_pearl: {price:0,qty:1}, black_pearl: {price:0,qty:1} };
     let _numPilgrims = 1, _selectedPilgrims = [], _schedPilgrimsDate = '';
+    let _pilgrimHours = {}, _hoursDate = '';
+    const PILGRIM_HOURLY_WAGE = 100000;
 
     function _onSettleInput(id, val) {
       const svMatch = id.match(/^settle-sv-(price|qty)-(.+)$/);
@@ -3493,6 +3495,8 @@
         else                   _svItems[itemId].qty   = Math.max(1, parseInt(val) || 1);
       }
       if (id === 'settle-num-pilgrims') _numPilgrims = Math.max(1, parseInt(val) || 1);
+      const hrMatch = id.match(/^settle-pilgrim-hr-(.+)$/);
+      if (hrMatch) _pilgrimHours[decodeURIComponent(hrMatch[1])] = Math.max(0, parseFloat(val) || 0);
       let pos = null;
       try { pos = document.getElementById(id)?.selectionStart ?? null; } catch(e) {}
       showSettlementPage();
@@ -3525,6 +3529,23 @@
             _selectedPilgrims = [...names];
             showSettlementPage();
           }
+        });
+    }
+
+    // 引路人固定時薪：從班表讀取當天排班時段數（每時段 1 小時），算出時薪基準
+    function initSettlementHours() {
+      const today = getBusinessDate();
+      if (_hoursDate === today) return;
+      _hoursDate = today;
+      Promise.all(['2200','2300','0000'].map(sk => db.ref('schedules/' + today + '_' + sk).once('value')))
+        .then(snaps => {
+          const hrs = {};
+          snaps.forEach(snap => snap.forEach(entrySnap => {
+            const e = entrySnap.val();
+            if (e.role === 'pilgrim' && e.displayName && !e.isLeave) hrs[e.displayName] = (hrs[e.displayName] || 0) + 1;
+          }));
+          _pilgrimHours = hrs;
+          showSettlementPage();
         });
     }
 
@@ -3683,6 +3704,7 @@
       }).filter(Boolean).join('');
       // 引路人個人薪酬明細
       const _pilgrimBlockList = PILGRIMS.length ? (_selectedPilgrims.length ? _selectedPilgrims : PILGRIMS.map(g => g.name)) : [];
+      let pilgrimWageTotal = 0;
       const pilgrimSettleBlocks = _pilgrimBlockList.length ? _pilgrimBlockList.map(name => {
         const a = aMap[name] || { photos: 0, photoExtras: 0 };
         const wreathShare = totWreath && numPilgrimsEff > 0 ? Math.floor(Math.floor(totWreath * 0.2) / numPilgrimsEff) : 0;
@@ -3691,8 +3713,12 @@
         const exCut = (a.photoExtras || 0) * 20000;
         const sp    = specialMap[name];
         const spCut = sp ? sp.qty * SPECIAL_COMMISSION : 0;
-        const sub   = wreathShare + svShare + pCut + exCut + spCut;
+        const hours = _pilgrimHours[name] || 0;
+        const wageCut = hours * PILGRIM_HOURLY_WAGE;
+        pilgrimWageTotal += wageCut;
+        const sub   = wreathShare + svShare + pCut + exCut + spCut + wageCut;
         const rows = [
+          `<div class="settle-row"><span class="settle-row-lbl">固定時薪</span><span class="settle-row-base"><input id="settle-pilgrim-hr-${encodeURIComponent(name)}" class="settle-input" type="number" min="0" step="0.5" value="${hours}" style="width:56px" oninput="_onSettleInput('settle-pilgrim-hr-${encodeURIComponent(name)}',this.value)"> 小時</span><span class="settle-row-rate">× ${PILGRIM_HOURLY_WAGE.toLocaleString()}</span><span class="settle-row-cut">${wageCut.toLocaleString()}</span></div>`,
           totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${Math.floor(totWreath*0.2).toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${wreathShare.toLocaleString()}</span></div>` : '',
           svPilgrim   ? `<div class="settle-row"><span class="settle-row-lbl">紀念品分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${svPilgrim.toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${svShare.toLocaleString()}</span></div>` : '',
           pCut      ? `<div class="settle-row"><span class="settle-row-lbl">交名留影</span><span class="settle-row-base">${a.photos} 張</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${pCut.toLocaleString()}</span></div>` : '',
@@ -3704,7 +3730,7 @@
             <span class="settle-block-name">${esc(name)}</span>
             <span class="settle-block-total">${sub.toLocaleString()} Gil</span>
           </div>
-          <div class="settle-rows">${rows || '<div style="font-size:13px;color:var(--dim);padding:.2rem 0">無紀錄</div>'}</div>
+          <div class="settle-rows">${rows}</div>
         </div>`;
       }).join('') : '';
 
@@ -3731,9 +3757,10 @@
         </div>` : '';
 
       houseTotal += pilgrimPoolLeftover;
+      houseTotal -= pilgrimWageTotal;
       const recorded  = tv.reduce((s,v) => s + (v.total||0), 0);
       const revenue   = recorded + svTotal;
-      const wages     = apostleTotal + pilgrimPoolPaid + pilgrimPhotoCuts + totSpecialCommission;
+      const wages     = apostleTotal + pilgrimPoolPaid + pilgrimPhotoCuts + totSpecialCommission + pilgrimWageTotal;
       const profit    = houseTotal;
 
       document.getElementById('pos-content').innerHTML = `
@@ -3785,6 +3812,7 @@
               totSpecialRevenue ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響（扣店員分潤）</span><span class="settle-row-base">${totSpecialRevenue.toLocaleString()}</span><span class="settle-row-rate">－ ${totSpecialCommission.toLocaleString()}</span><span class="settle-row-cut">${specialHouseCut.toLocaleString()}</span></div>` : '',
               totHouseOther ? `<div class="settle-row"><span class="settle-row-lbl">其他</span><span class="settle-row-base">${totHouseOther.toLocaleString()}</span><span class="settle-row-rate">× 100%</span><span class="settle-row-cut">${totHouseOther.toLocaleString()}</span></div>` : '',
               (entryApostleLeftover + svApostleLeftover + pilgrimPoolLeftover) ? `<div class="settle-row"><span class="settle-row-lbl">分潤池零頭（除不盡／當天無人可分）</span><span class="settle-row-base">—</span><span class="settle-row-rate">歸店家</span><span class="settle-row-cut">${(entryApostleLeftover + svApostleLeftover + pilgrimPoolLeftover).toLocaleString()}</span></div>` : '',
+              pilgrimWageTotal ? `<div class="settle-row"><span class="settle-row-lbl">引路人固定時薪</span><span class="settle-row-base">—</span><span class="settle-row-rate">支出</span><span class="settle-row-cut">－${pilgrimWageTotal.toLocaleString()}</span></div>` : '',
             ].filter(Boolean).join('') || '<div style="font-size:13px;color:var(--dim);padding:.2rem 0">無紀錄</div>'}
           </div>
         </div>
@@ -3794,7 +3822,7 @@
           <div class="namehen-val" style="font-size:1.2rem">${revenue.toLocaleString()} Gil</div>
         </div>
         <div class="promo-card" style="border-left:3px solid transparent;padding-left:.6rem">
-          <div><span class="promo-name">薪酬支出</span><div class="promo-sub">使徒 ${apostleTotal.toLocaleString()} ＋ 引路人 ${(pilgrimPoolPaid + pilgrimPhotoCuts).toLocaleString()}${totSpecialCommission ? ` ＋ 心像殘響 ${totSpecialCommission.toLocaleString()}` : ''}</div></div>
+          <div><span class="promo-name">薪酬支出</span><div class="promo-sub">使徒 ${apostleTotal.toLocaleString()} ＋ 引路人 ${(pilgrimPoolPaid + pilgrimPhotoCuts + pilgrimWageTotal).toLocaleString()}${totSpecialCommission ? ` ＋ 心像殘響 ${totSpecialCommission.toLocaleString()}` : ''}</div></div>
           <div class="namehen-val" style="font-size:1.2rem;color:var(--red)">－ ${wages.toLocaleString()} Gil</div>
         </div>
         <div class="promo-card" style="border-left:3px solid ${profit >= 0 ? 'var(--green)' : 'var(--red)'};padding-left:.6rem">
