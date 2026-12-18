@@ -57,6 +57,10 @@
     .sub-tab-btn:hover:not(.on) { color: var(--text); border-color: rgba(0,0,0,.15); z-index: 1; }
     .cal-tab-content { background: var(--card); border: 1px solid var(--border); padding: 1.1rem; position: relative; z-index: 1; }
 
+    /* ── 公告 ＋ 預計營業天數：並排 ── */
+    .top-cards { display: flex; gap: .75rem; margin-bottom: .75rem; align-items: stretch; }
+    .top-cards > * { flex: 1 1 0; min-width: 0; margin-bottom: 0 !important; }
+
     /* ── Announcement ── */
     .anno-card { background: var(--card); border: 1px solid var(--border); border-left: 2px solid var(--gold); padding: .7rem 1rem; margin-bottom: .75rem; }
     .anno-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .45rem; }
@@ -77,9 +81,12 @@
     .biz-date-mo { font-size: 10px; color: var(--dim); margin-bottom: 2px; }
     .biz-date-day { font-size: 1.35rem; font-weight: 700; color: var(--gold); line-height: 1.1; font-family: 'Noto Serif TC', serif; }
     .biz-sum-mobile { display: none; }
+    .biz-date-card.mine { border-color: rgba(45,122,80,.4); }
+    .biz-date-card.mine .biz-date-day { color: var(--green); }
+    .biz-date-tag.mine { background: rgba(45,122,80,.16); color: var(--green); }
 
     /* ── Two-column layout ── */
-    .schedule-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 1.25rem; align-items: start; }
+    .schedule-layout { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 1rem; align-items: start; }
     @media (max-width: 640px) {
       /* ── Header ── */
       .hdr { padding: .5rem .7rem; gap: .5rem; }
@@ -93,12 +100,10 @@
 
       /* ── Calendar ── */
       .cal-weekrow, .cal-grid { gap: 1px; }
-      .cal-day { padding: 3px 2px 2px; }
-      .cal-day-num { font-size: 9px; padding: 1px 2px; margin-bottom: 1px; }
-      .slot-row { min-height: 18px; padding: 1px 2px; }
-      .slot-hr { font-size: 9px; }
-      .slot-hr::before { content: attr(data-hour); }
-      .slot-cnt { font-size: 9px; padding: 0 2px; min-width: 12px; }
+      .cal-day { min-height: 40px; padding: 4px 2px; }
+      .daynum { font-size: 10px; margin-bottom: 3px; }
+      .chip { height: 13px; font-size: 8px; max-width: 16px; }
+      .chips { gap: 2px; }
 
       /* ── Sub-tab bar ── */
       .sub-tab-btn { padding: .32rem .8rem .38rem; font-size: 11px; }
@@ -107,6 +112,7 @@
       .schedule-layout { grid-template-columns: 1fr; }
       .personal-panel { position: static; }
       .panel-card { max-height: none; }
+      .week-grid { grid-template-columns: 1fr; }
 
       /* ── Cards ── */
       .card { padding: .75rem .8rem; }
@@ -122,11 +128,13 @@
       .auth-box { width: 100%; padding: 2rem 1.5rem; }
 
       /* ── Announcement / Biz summary ── */
+      .top-cards { flex-direction: column; }
+      .top-cards > * { flex: 0 0 auto; width: 100%; }
       .anno-text { font-size: 12px; }
       .biz-sum-card { padding: 0; overflow: hidden; border-left: 1px solid rgba(200,152,74,.25); }
       .biz-sum-desktop { display: none; }
       .biz-sum-mobile { display: flex; align-items: stretch; }
-      .biz-sum-num { font-family: 'Noto Serif TC', serif; font-size: 2.4rem; font-weight: 700; color: #1a1000; background: #e8b060; line-height: 1; display: flex; align-items: center; justify-content: center; padding: .6rem .9rem; flex-shrink: 0; }
+      .biz-sum-num { font-family: 'Noto Serif TC', serif; font-size: 2.4rem; font-weight: 700; color: var(--gold); background: var(--gold-dim); line-height: 1; display: flex; align-items: center; justify-content: center; padding: .6rem .9rem; flex-shrink: 0; }
       .biz-sum-right { padding: .6rem .85rem; display: flex; flex-direction: column; justify-content: center; }
       .biz-sum-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
       .biz-date-tag { font-size: 11px; background: rgba(200,152,74,.18); color: var(--gold); padding: .15rem .45rem; }
@@ -154,43 +162,56 @@
     .cal-weekday { text-align: center; font-size: 10px; color: var(--dim); padding: .2rem 0; }
     .cal-weekday.weekend { color: #5a78a0; opacity: .85; }
     .cal-day.weekend { background: rgba(80,110,160,.04); }
-    .cal-day.weekend .cal-day-num { color: rgba(80,110,160,.65); background: rgba(80,110,160,.06); border-bottom-color: rgba(80,110,160,.15); }
-    .cal-day.today.weekend .cal-day-num { color: var(--gold); background: rgba(200,152,74,.08); }
-    .cal-day { background: var(--card); border: 1px solid var(--border); padding: 5px 5px 4px; }
+    .cal-day.weekend .daynum { color: rgba(80,110,160,.65); }
+    .cal-day.today.weekend .daynum { color: var(--gold); }
+    .cal-day { background: var(--card); border: 1px solid var(--border); padding: 6px 4px; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; transition: border-color .12s; min-height: 50px; min-width: 0; overflow: hidden; }
     .cal-day.today      { border-color: rgba(200,152,74,.5); }
     .cal-day.other-month { opacity: .2; pointer-events: none; }
     .cal-day.past        { opacity: .38; }
-    .cal-day.biz-day    { border: 1px solid rgba(90,170,122,.45); border-top: 3px solid rgba(90,170,122,.65); }
-    .cal-day.today.biz-day { border-color: rgba(200,152,74,.6); border-top-color: rgba(200,152,74,.8); }
-    .cal-day-num { font-size: 11px; color: var(--dim); padding: 2px 4px; border-bottom: 1px solid var(--border); background: rgba(0,0,0,.04); display: flex; align-items: center; gap: 2px; line-height: 1.3; margin-bottom: 2px; }
-    .cal-day.today .cal-day-num { color: var(--gold); font-weight: 700; background: rgba(200,152,74,.08); }
-    .cal-day-num.clickable { cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; }
-    .cal-day-num.clickable:hover { background: rgba(0,0,0,.05); color: var(--gold); }
+    .cal-day.has-mine   { border-color: var(--green); }
+    .cal-day.no-mine    { border-color: rgba(0,0,0,.3); }
+    .cal-day:hover:not(.other-month) { border-color: var(--gold); }
+    .cal-day.sel        { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+    .daynum { font-size: 11.5px; color: var(--dim); margin-bottom: 5px; }
+    .cal-day.today .daynum { color: var(--gold); font-weight: 700; }
 
-    /* ── Slot rows ── */
-    .slot-row {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 1px 2px; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; transition: background .1s;
-      min-height: 22px; border-bottom: 1px solid rgba(0,0,0,.04);
-    }
-    .slot-row:last-child { border-bottom: none; }
-    .slot-row:hover { background: rgba(0,0,0,.05); }
-    .slot-row.mine { background: var(--gold-dim); }
-    .slot-row.mine:hover { background: rgba(200,152,74,.22); }
-    .slot-hr { font-size: 11px; color: rgba(0,0,0,.3); }
-    @media (min-width: 641px) { .slot-hr::before { content: attr(data-time); } }
-    .slot-row.mine .slot-hr { color: var(--gold); }
-    .slot-row.has-staff .slot-hr { color: rgba(0,0,0,.55); }
-    .slot-cnt { font-size: 11px; color: rgba(0,0,0,.15); background: rgba(0,0,0,.07); padding: 0 3px; min-width: 14px; text-align: center; }
-    .slot-row.mine .slot-cnt { color: var(--gold); background: rgba(200,152,74,.2); }
-    .slot-row.has-staff .slot-cnt { color: var(--dim); }
-    .slot-row.locked { opacity: .35; cursor: url('../image/arr-cursors/arr-small-forbidden.cur'), not-allowed; }
-    .slot-row.locked .slot-hr { color: rgba(0,0,0,.18); }
-    .slot-row.pending { box-shadow: inset 0 0 0 2px var(--gold); }
-    .slot-row.mine.on-leave { background: rgba(208,96,96,.13); }
-    .slot-row.mine.on-leave:hover { background: rgba(208,96,96,.2); }
-    .slot-row.mine.on-leave .slot-hr { color: var(--red); opacity: .8; }
-    .slot-row.mine.on-leave .slot-cnt { color: var(--red); background: rgba(208,96,96,.2); }
+    /* ── 狀態數字方格 ── */
+    .chips { display: flex; gap: 3px; width: 100%; justify-content: center; }
+    .chip { flex: 1 1 0; min-width: 0; max-width: 22px; height: 15px; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 600; border-radius: 2px; border: 1px solid rgba(0,0,0,.12); color: var(--dim); background: var(--card); font-variant-numeric: tabular-nums; overflow: hidden; }
+    .chip.t0 { color: rgba(0,0,0,.2); border-color: rgba(0,0,0,.08); }
+    .chip.t1 { background: rgba(0,0,0,.045); color: var(--dim); border-color: rgba(0,0,0,.15); }
+    .chip.t2 { background: rgba(0,0,0,.08); color: var(--dim); border-color: rgba(0,0,0,.2); font-weight: 700; }
+    .chip.t3 { background: rgba(0,0,0,.14); color: var(--text); border-color: rgba(0,0,0,.28); font-weight: 700; }
+    .chip.mine { background: var(--green-dim); color: var(--green); border: 1.5px solid var(--green); font-weight: 700; }
+    .chip.leave { position: relative; background: rgba(168,67,58,.08); color: var(--red); border: 1.5px solid var(--red); font-weight: 700; }
+    .chip.leave::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 0.8px), var(--red) calc(50% - 0.8px), var(--red) calc(50% + 0.8px), transparent calc(50% + 0.8px)); pointer-events: none; }
+
+    .b-legend { display: flex; gap: 1.1rem; flex-wrap: wrap; font-size: 11px; color: var(--dim); margin-top: .7rem; align-items: center; }
+    .b-legend .lg-item { display: flex; align-items: center; gap: .4rem; }
+    .b-legend .chip { pointer-events: none; flex: none; width: 16px; }
+
+    /* ── 明細清單（點選月曆某天後展開） ── */
+    .detail { margin-top: .85rem; border: 1px solid var(--border); background: var(--panel); }
+    .detail-hdr { font-size: 12px; color: var(--gold); padding: .6rem .8rem; border-bottom: 1px solid var(--border); font-family: 'Noto Serif TC', serif; letter-spacing: .05em; display: flex; align-items: center; justify-content: space-between; }
+    .detail-manage-btn { font-size: 11px; color: var(--dim); background: none; border: 1px solid var(--border); padding: .2rem .5rem; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; font-family: inherit; }
+    .detail-manage-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .detail-row { display: flex; align-items: center; gap: .8rem; padding: .7rem .8rem; min-height: 44px; background: var(--card); border-bottom: 1px solid var(--border); }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-time { font-size: 13.5px; font-weight: 500; width: 54px; flex-shrink: 0; }
+    .detail-status { flex: 1; font-size: 12.5px; color: var(--dim); min-width: 0; }
+    .detail-status b { color: var(--text); font-weight: 500; }
+    .detail-action { flex-shrink: 0; font-size: 12px; padding: .5rem .9rem; min-height: 36px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); color: var(--dim); background: var(--card); white-space: nowrap; font-family: inherit; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; transition: background .12s; }
+    .detail-action:hover { background: rgba(0,0,0,.05); }
+    .detail-action.action-leave { border-color: var(--red); color: var(--red); background: rgba(168,67,58,.06); }
+    .detail-action.action-leave:hover { background: rgba(168,67,58,.12); }
+    .detail-action:disabled { opacity: .5; cursor: url('../image/arr-cursors/arr-small-forbidden.cur'), not-allowed; }
+    .detail-action.pending { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+    .detail-static-note { flex-shrink: 0; font-size: 11.5px; color: var(--dim); }
+    .detail-row.mine { background: #eef4f1; }
+    .detail-row.mine .detail-time { color: var(--green); }
+    .detail-row.leave { background: #f8f0ef; }
+    .detail-row.leave .detail-time { color: var(--red); }
+
     .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: .5rem 1.2rem; font-size: 13px; z-index: 9999; pointer-events: none; transition: opacity .35s; white-space: nowrap; }
     .toast.toast-undo { pointer-events: auto; display: flex; align-items: center; gap: .8rem; }
     .toast-undo-btn { background: none; border: none; color: var(--gold); font-weight: 700; font-size: 13px; padding: 0; }
@@ -273,7 +294,30 @@
     .day-slot-hdr { font-size: 12px; color: var(--gold); padding-bottom: .3rem; border-bottom: 1px solid var(--border); margin-bottom: .5rem; display: flex; align-items: center; justify-content: space-between; }
     .person-row { display: flex; align-items: center; justify-content: space-between; padding: .3rem 0; border-bottom: 1px solid rgba(0,0,0,.04); font-size: 13px; }
     .person-row:last-of-type { border-bottom: none; }
+    .p-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; display: inline-block; margin-right: .55rem; }
+    .p-dot.you { background: var(--green); }
+    .p-dot.leave { background: var(--red); }
+    .person-remove { background: none; border: none; color: var(--dim); font-size: 13px; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; padding: .2rem .4rem; line-height: 1; }
+    .person-remove:hover { color: var(--red); }
     .biz-toggle-row { display: flex; align-items: center; justify-content: space-between; padding-bottom: .85rem; margin-bottom: .85rem; border-bottom: 1px solid var(--border); }
+    .biz-toggle-label { font-size: 13px; }
+    .biz-toggle-sub { font-size: 11px; margin-left: .5rem; }
+    .biz-toggle-right { display: flex; align-items: center; gap: .55rem; }
+    .biz-toggle-state { font-size: 12px; }
+
+    /* ── 滑動開關 ── */
+    .switch { position: relative; width: 34px; height: 19px; background: var(--border); border-radius: 10px; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; flex-shrink: 0; }
+    .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+    .switch.on { background: var(--gold); }
+    .switch.on::after { left: 17px; }
+
+    /* ── 一次排班：可點選方格 ── */
+    .chip-select { display: inline-flex; align-items: center; justify-content: center; padding: .4rem .75rem; font-size: 12px; border: 1px solid var(--border); color: var(--dim); cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; background: var(--card); font-family: inherit; transition: all .12s; }
+    .chip-select:hover { border-color: rgba(0,0,0,.25); }
+    .chip-select.on { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); font-weight: 600; }
+    .week-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; max-height: 180px; overflow-y: auto; padding: .5rem; border: 1px solid var(--border); background: var(--bg); }
+    .week-grid .chip-select { width: 100%; justify-content: flex-start; text-align: left; }
+    .slot-grid { display: flex; flex-wrap: wrap; gap: .4rem; }
 
     /* Scrollbar */
     ::selection { background: rgba(156,122,53,.25); color: inherit; }
@@ -393,7 +437,7 @@
       </div>
       <div id="bulk-week-wrap">
         <div class="form-label" style="margin-top:.6rem">選擇週期 <span id="bulk-week-hint" style="color:var(--dim);font-weight:400">（最多 4 週）</span></div>
-        <div id="bulk-week-list" style="max-height:148px;overflow-y:auto;padding:.2rem 0;border:1px solid var(--border);background:var(--bg);padding:.35rem .6rem"></div>
+        <div id="bulk-week-list" class="week-grid"></div>
       </div>
       <div id="bulk-day-wrap" style="display:none">
         <div class="form-label" style="margin-top:.6rem">選擇星期</div>
@@ -401,7 +445,7 @@
       </div>
       <div>
         <div class="form-label" style="margin-top:.6rem">選擇時段（可複選）</div>
-        <div id="bulk-slots" style="padding:.35rem 0"></div>
+        <div id="bulk-slots" class="slot-grid"></div>
       </div>
     </div>
     <div class="modal-actions">
@@ -420,17 +464,6 @@
     <div class="modal-actions">
       <button class="btn btn-outline btn-sm" onclick="closeExportModal()">關閉</button>
       <button class="btn btn-gold btn-sm" onclick="downloadScheduleImg()">⬇ 下載圖片</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── 完整班表 時段檢視 modal ── -->
-<div class="modal-overlay" id="modal-slot-view" onclick="if(event.target===this)closeSlotView()">
-  <div class="modal-box" style="width:320px">
-    <div class="modal-title" id="modal-slot-view-title"></div>
-    <div id="modal-slot-view-body"></div>
-    <div class="modal-actions">
-      <button class="btn btn-outline btn-sm" onclick="closeSlotView()">關閉</button>
     </div>
   </div>
 </div>
@@ -480,6 +513,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   const DISCORD_RELAY = 'https://elysium-discord-relay.hanai420.workers.dev';
   let adminTab       = 'schedule';
   let scheduleSubTab = 'personal'; // 'personal' | 'full'
+  let selectedDay    = null; // 'YYYY-MM-DD'，月曆目前展開明細的那一天
 
   const _now = new Date();
   let viewYear  = _now.getFullYear();
@@ -506,6 +540,8 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   let _addTime = null;
   let bulkMode = 'week';
   let bulkSelectedDays = [];
+  let bulkSelectedWeeks = [];
+  let bulkSelectedSlots = [];
   let _bulkWeeks = [];
 
   onAuthStateChanged(auth, async user => {
@@ -662,15 +698,19 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   function setScheduleSubTab(t) { scheduleSubTab = t; render(); }
 
   function renderScheduleView() {
+    const monthPrefix = `${viewYear}-${pad(viewMonth + 1)}`;
+    const activeDay = (selectedDay && selectedDay.startsWith(monthPrefix)) ? selectedDay : `${monthPrefix}-01`;
+
     const calBlock = `
       <div class="month-nav">
         <button class="nav-btn" onclick="prevMonth()">‹</button>
         <div class="month-title">${viewYear} 年 ${viewMonth + 1} 月</div>
         <button class="nav-btn" onclick="nextMonth()">›</button>
       </div>
-      ${buildLegendHtml()}
       <div class="cal-weekrow">${WD_FULL.map((d,i)=>`<div class="cal-weekday${i===0||i===6?' weekend':''}">${d}</div>`).join('')}</div>
-      <div class="cal-grid">${buildCalGrid(scheduleSubTab === 'full')}</div>`;
+      <div class="cal-grid">${buildCal(activeDay)}</div>
+      ${renderDaySlotDetail(activeDay)}
+      ${buildLegendHtml()}`;
 
     const content = scheduleSubTab === 'personal'
       ? `<div class="schedule-layout">
@@ -681,8 +721,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
 
     document.getElementById('main').innerHTML = `
       ${isAdmin() ? tabBar() : ''}
-      ${buildAnnoHtml()}
-      ${buildBizSumHtml()}
+      <div class="top-cards">${buildAnnoHtml()}${buildBizSumHtml()}</div>
       ${schedSubTabBar()}
       <div class="cal-tab-content">${content}</div>`;
     applyPendingVisuals();
@@ -707,6 +746,14 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   }
 
   // ── Biz summary card ──────────────────────────────────────────
+  function hasMineOn(date) {
+    if (!currentUser) return false;
+    return TIME_SLOTS.some(t => {
+      const my = (schedData[`${date}_${sKey(t)}`] || {})[currentUser.uid];
+      return my && !my.isLeave;
+    });
+  }
+
   function buildBizSumHtml() {
     const monthPrefix = `${viewYear}-${pad(viewMonth + 1)}`;
     const bizDates = Object.entries(bizStatus)
@@ -716,13 +763,13 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     const mo = viewMonth + 1;
     const count = bizDates.length;
     const dateCards = bizDates.map(d =>
-      `<div class="biz-date-card">
+      `<div class="biz-date-card${hasMineOn(d)?' mine':''}">
         <div class="biz-date-mo">${pad(parseInt(d.slice(5)))}月</div>
         <div class="biz-date-day">${pad(parseInt(d.slice(8)))}</div>
       </div>`
     ).join('');
     const dateTags = bizDates.map(d =>
-      `<span class="biz-date-tag">${pad(parseInt(d.slice(5)))}/${pad(parseInt(d.slice(8)))}</span>`
+      `<span class="biz-date-tag${hasMineOn(d)?' mine':''}">${pad(parseInt(d.slice(5)))}/${pad(parseInt(d.slice(8)))}</span>`
     ).join('');
     return `<div class="biz-sum-card">
       <div class="biz-sum-desktop">
@@ -745,9 +792,8 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
 
   // ── Legend ────────────────────────────────────────────────────
   function buildLegendHtml() {
-    return `<div class="legend">
-      <span style="margin-left:auto;font-size:10px;color:var(--dim)">數字 = 該時段人數</span>
-    </div>`;
+    const sample = `<span class="chip t2">3</span> 已有人排班（數字＝人數）<span class="chip mine">2</span> 你已排班 <span class="chip leave">2</span> 你已請假`;
+    return `<div class="b-legend">${sample.split(/(?=<span)/).filter(Boolean).map(seg=>`<span class="lg-item">${seg}</span>`).join('')}</div>`;
   }
 
   // ── Biz day logic ─────────────────────────────────────────────
@@ -767,8 +813,14 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     return TIME_SLOTS.some(t => isSlotStaffed(date, t));
   }
 
-  // ── Calendar grid ─────────────────────────────────────────────
-  function buildCalGrid(readOnly = false) {
+  // 排班日期距今是否在 3 天內（含當天）——3 天內只能請假留紀錄，不能直接取消排班
+  function isNearShiftDate(date) {
+    const diffDays = (new Date(date + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000;
+    return diffDays <= 3;
+  }
+
+  // ── Calendar grid（日期＋狀態數字方格總覽，點某天展開下方明細） ──
+  function buildCal(activeDay) {
     const today  = todayStr();
     const first  = new Date(viewYear, viewMonth, 1);
     const last   = new Date(viewYear, viewMonth + 1, 0);
@@ -794,46 +846,114 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
       const dayNum  = parseInt(date.slice(8));
       const isPast  = !other && date < today;
       const isToday = date === today;
-      const isBiz   = !other && bizStatus[date]?.isOpen;
       const dow     = new Date(date + 'T00:00:00').getDay();
       const isWeekend = !other && (dow === 0 || dow === 6);
+      const sel = date === activeDay;
 
       let cls = 'cal-day';
       if (other)      cls += ' other-month';
       else if (isPast) cls += ' past';
       if (isToday)    cls += ' today';
-      if (!other && isBiz) cls += ' biz-day';
       if (isWeekend)  cls += ' weekend';
+      if (sel)        cls += ' sel';
 
-      const numEl = (!other && canManageSchedule())
-        ? `<div class="cal-day-num clickable" onclick="openDayModal('${date}')">${dayNum}</div>`
-        : `<div class="cal-day-num">${dayNum}</div>`;
+      let chipsHtml = '';
+      if (!other) {
+        const slots = TIME_SLOTS.map(t => {
+          const entry = schedData[`${date}_${sKey(t)}`] || {};
+          const count = Object.values(entry).filter(p => !p.isLeave).length;
+          const my    = currentUser ? entry[currentUser.uid] : null;
+          return { c: count, mine: !!my && !my.isLeave, leave: !!my && !!my.isLeave };
+        });
+        const hasMine = slots.some(s => s.mine);
+        if (hasMine) cls += ' has-mine';
+        else if (bizStatus[date]?.isOpen) cls += ' no-mine';
+        chipsHtml = `<div class="chips">${slots.map(chipHtml).join('')}</div>`;
+      }
 
-      const slotsHtml = other ? '' : TIME_SLOTS.map(t => {
-        const k       = `${date}_${sKey(t)}`;
-        const entry   = schedData[k] || {};
-        const count   = Object.values(entry).filter(p => !p.isLeave).length;
-        const myEntry = currentUser ? entry[currentUser.uid] : null;
-        const mine    = !!myEntry;
-        const onLeave = mine && !!myEntry?.isLeave;
-        const adminInSlot = Object.values(entry).some(p => (p.role === 'admin' || p.role === 'manager') && !p.isLeave);
-        const locked  = !readOnly && !canManageSchedule() && t === '22:00' && !adminInSlot && !mine;
-        let sc = 'slot-row';
-        if (mine && !onLeave) sc += ' mine';
-        else if (onLeave)     sc += ' mine on-leave';
-        else if (readOnly && count > 0) sc += ' has-staff';
-        if (locked) sc += ' locked';
-        const badge = readOnly && count > 0 ? `<span class="slot-cnt">${count}</span>` : '';
-        const action = readOnly
-          ? `onclick="openSlotView('${date}','${t}')"`
-          : `onclick="tapSlot('${date}','${t}')"`;
-        return `<div class="${sc}" data-key="${k}" ${action}>
-          <span class="slot-hr" data-time="${t}" data-hour="${t.slice(0,2)}"></span>${badge}
-        </div>`;
-      }).join('');
-
-      return `<div class="${cls}">${numEl}${slotsHtml}</div>`;
+      return `<div class="${cls}"${other ? '' : ` onclick="selectDay('${date}')"`}>
+        <div class="daynum">${dayNum}</div>
+        ${chipsHtml}
+      </div>`;
     }).join('');
+  }
+
+  function chipHtml(s) {
+    let cls = 'chip';
+    if (s.leave) cls += ' leave';
+    else if (s.mine) cls += ' mine';
+    else if (s.c >= 5) cls += ' t3';
+    else if (s.c >= 3) cls += ' t2';
+    else if (s.c >= 1) cls += ' t1';
+    else cls += ' t0';
+    return `<span class="${cls}">${s.c > 0 ? s.c : ''}</span>`;
+  }
+
+  function selectDay(date) { selectedDay = date; render(); }
+
+  // ── 明細清單（選到的那天，下方展開）──────────────────────────
+  function renderDaySlotDetail(date) {
+    const dt    = new Date(date + 'T00:00:00');
+    const label = `${parseInt(date.slice(5))} 月 ${parseInt(date.slice(8))} 日（${WD_FULL[dt.getDay()]}）`;
+    const manageBtn = canManageSchedule()
+      ? `<button class="detail-manage-btn" onclick="openDayModal('${date}')">管理員：編輯此日 ▸</button>`
+      : '';
+
+    const rows = TIME_SLOTS.map(t => {
+      const k     = `${date}_${sKey(t)}`;
+      const entry = schedData[k] || {};
+      const count = Object.values(entry).filter(p => !p.isLeave).length;
+
+      if (scheduleSubTab === 'full') {
+        const people = Object.values(entry);
+        const peopleHtml = people.length
+          ? people.map(p => `<span style="display:inline-flex;align-items:center;gap:.3rem;margin:0 .6rem .2rem 0;${p.isLeave?'opacity:.55':''}">
+              <span style="font-weight:500;${p.isLeave?'text-decoration:line-through;color:var(--red)':''}">${esc(p.displayName)}</span>
+              <span style="font-size:11px;color:var(--dim)">${ROLE_LABEL[p.role]||''}${p.apostleTag?' · '+esc(p.apostleTag):''}</span>
+              ${p.isLeave ? '<span style="font-size:11px;color:var(--red)">請假</span>' : ''}
+            </span>`).join('')
+          : '<span style="color:var(--dim)">尚無排班</span>';
+        return `<div class="detail-row">
+          <div class="detail-time">${t}</div>
+          <div class="detail-status" style="white-space:normal;flex-wrap:wrap;display:flex">${peopleHtml}</div>
+        </div>`;
+      }
+
+      const myEntry = currentUser ? entry[currentUser.uid] : null;
+      const mine    = !!myEntry && !myEntry.isLeave;
+      const onLeave = !!myEntry && !!myEntry.isLeave;
+      const adminInSlot = Object.values(entry).some(p => (p.role === 'admin' || p.role === 'manager') && !p.isLeave);
+      const locked  = t === '22:00' && !canManageSchedule() && !adminInSlot && !mine;
+
+      let rcls = 'detail-row', status, actionHtml;
+      if (onLeave) {
+        rcls += ' leave';
+        status = '你已請假';
+        actionHtml = `<span class="detail-static-note">請好好休息！</span>`;
+      } else if (mine) {
+        rcls += ' mine';
+        status = `你已排班・共 <b>${count}</b> 人`;
+        actionHtml = isNearShiftDate(date)
+          ? `<button class="detail-action action-leave" onclick="requestLeave('${date}','${t}')">請假</button>`
+          : `<button class="detail-action" data-key="${k}" onclick="tapSlot('${date}','${t}')">取消排班</button>`;
+      } else {
+        status = count > 0 ? `已有 <b>${count}</b> 人排班` : '尚無人排班';
+        if (date < todayStr()) actionHtml = '';
+        else if (locked) actionHtml = `<span class="detail-static-note">需店長先排班</span>`;
+        else actionHtml = `<button class="detail-action" data-key="${k}" onclick="tapSlot('${date}','${t}')">加入排班</button>`;
+      }
+
+      return `<div class="${rcls}">
+        <div class="detail-time">${t}</div>
+        <div class="detail-status">${status}</div>
+        ${actionHtml}
+      </div>`;
+    }).join('');
+
+    return `<div class="detail">
+      <div class="detail-hdr"><span>${label} 明細</span>${manageBtn}</div>
+      ${rows}
+    </div>`;
   }
 
   function prevMonth() {
@@ -879,7 +999,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
                 <span class="panel-time-lbl">· ${t}${isLeave ? '<span class="panel-time-leave-tag"> 請假</span>' : ''}</span>
                 ${date >= today
                   ? isLeave
-                    ? `<button class="btn btn-xs btn-outline" onclick="cancelLeave('${date}','${t}')" style="font-size:10px">恢復</button>`
+                    ? `<span style="font-size:10px;color:var(--dim)">請好好休息！</span>`
                     : `<button class="btn btn-xs btn-danger" onclick="requestLeave('${date}','${t}')" style="font-size:10px">請假</button>`
                   : ''}
               </div>`).join('')}
@@ -914,32 +1034,6 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     </div>`;
   }
 
-  // ── Slot view (完整班表, read-only) ──────────────────────────
-  function openSlotView(date, time) {
-    const dt    = new Date(date + 'T00:00:00');
-    const mo    = parseInt(date.slice(5));
-    const day   = parseInt(date.slice(8));
-    const title = `${pad(mo)}/${pad(day)}（${WD_FULL[dt.getDay()]}）${time}`;
-    const entry  = schedData[`${date}_${sKey(time)}`] || {};
-    const people = Object.values(entry);
-
-    document.getElementById('modal-slot-view-title').textContent = title;
-    document.getElementById('modal-slot-view-body').innerHTML = people.length
-      ? people.map(p => `
-          <div style="display:flex;align-items:center;gap:.5rem;padding:.35rem 0;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;${p.isLeave?'opacity:.55':''}">
-            <span style="font-weight:500;${p.isLeave?'text-decoration:line-through;color:var(--red)':''}">${esc(p.displayName)}</span>
-            <span style="font-size:11px;color:var(--dim)">${ROLE_LABEL[p.role]||''}${p.apostleTag?' · '+esc(p.apostleTag):''}</span>
-            ${p.isLeave ? '<span style="font-size:11px;color:var(--red);margin-left:auto">請假</span>' : ''}
-          </div>`).join('')
-      : `<div style="font-size:13px;color:var(--dim);padding:.3rem 0">尚無排班</div>`;
-
-    document.getElementById('modal-slot-view').classList.add('open');
-  }
-
-  function closeSlotView() {
-    document.getElementById('modal-slot-view').classList.remove('open');
-  }
-
   // ── Week helper ───────────────────────────────────────────────
   function getUpcomingWeeks(count = 8) {
     const weeks = [];
@@ -966,13 +1060,13 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   function openBulkModal() {
     bulkMode = 'week';
     bulkSelectedDays = [];
+    bulkSelectedWeeks = [];
+    bulkSelectedSlots = [];
     const today = todayStr();
 
     _bulkWeeks = getUpcomingWeeks(8);
     document.getElementById('bulk-week-list').innerHTML = _bulkWeeks
-      .map((w, i) => `<label style="display:flex;align-items:center;gap:.55rem;font-size:12px;cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;padding:.2rem 0;border-bottom:1px solid rgba(0,0,0,.05)">
-        <input type="checkbox" value="${i}" style="accent-color:var(--gold);width:13px;height:13px;flex-shrink:0" onchange="onWeekCheck(this)"> ${w.label}
-      </label>`).join('');
+      .map((w, i) => `<button class="chip-select" data-i="${i}" onclick="toggleBulkWeek(${i})">${w.label}</button>`).join('');
 
     const WD_ORDER = [0,1,2,3,4,5,6]; // Sun→Sat
     document.getElementById('bulk-weekday-btns').innerHTML =
@@ -982,22 +1076,41 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
       }).join('');
 
     document.getElementById('bulk-slots').innerHTML =
-      TIME_SLOTS.map(t => `<label style="display:flex;align-items:center;gap:.55rem;font-size:13px;cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;padding:.1rem 0">
-        <input type="checkbox" value="${t}" style="accent-color:var(--gold);width:13px;height:13px"> ${t}
-      </label>`).join('');
+      TIME_SLOTS.map(t => `<button class="chip-select" data-t="${t}" onclick="toggleBulkSlot('${t}')">${t}</button>`).join('');
 
     document.getElementById('bulk-mode-week').classList.add('on');
     document.getElementById('bulk-mode-day').classList.remove('on');
     document.getElementById('bulk-week-wrap').style.display = '';
     document.getElementById('bulk-day-wrap').style.display = 'none';
+    updateWeekHint();
     document.getElementById('modal-bulk').classList.add('open');
   }
 
-  function onWeekCheck(el) {
-    const checked = document.querySelectorAll('#bulk-week-list input:checked');
-    if (checked.length > 4) { el.checked = false; showToast('最多選擇 4 週'); }
+  function updateWeekHint() {
     const hint = document.getElementById('bulk-week-hint');
-    if (hint) hint.textContent = checked.length ? `（已選 ${checked.length} / 4 週）` : '（最多 4 週）';
+    if (hint) hint.textContent = bulkSelectedWeeks.length ? `（已選 ${bulkSelectedWeeks.length} / 4 週）` : '（最多 4 週）';
+  }
+
+  function toggleBulkWeek(i) {
+    const idx = bulkSelectedWeeks.indexOf(i);
+    if (idx >= 0) bulkSelectedWeeks.splice(idx, 1);
+    else {
+      if (bulkSelectedWeeks.length >= 4) { showToast('最多選擇 4 週'); return; }
+      bulkSelectedWeeks.push(i);
+    }
+    document.querySelectorAll('#bulk-week-list .chip-select').forEach(btn => {
+      btn.classList.toggle('on', bulkSelectedWeeks.includes(parseInt(btn.dataset.i)));
+    });
+    updateWeekHint();
+  }
+
+  function toggleBulkSlot(t) {
+    const idx = bulkSelectedSlots.indexOf(t);
+    if (idx >= 0) bulkSelectedSlots.splice(idx, 1);
+    else bulkSelectedSlots.push(t);
+    document.querySelectorAll('#bulk-slots .chip-select').forEach(btn => {
+      btn.classList.toggle('on', bulkSelectedSlots.includes(btn.dataset.t));
+    });
   }
 
   function setBulkMode(mode) {
@@ -1033,14 +1146,13 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   }
 
   async function confirmBulk() {
-    const selectedSlots = [...document.querySelectorAll('#bulk-slots input:checked')].map(el => el.value);
+    const selectedSlots = bulkSelectedSlots;
     if (!selectedSlots.length) { showToast('請選擇至少一個時段'); return; }
 
     let dates;
     if (bulkMode === 'week') {
-      const selectedIdx = [...document.querySelectorAll('#bulk-week-list input:checked')].map(el => parseInt(el.value));
-      if (!selectedIdx.length) { showToast('請選擇至少一週'); return; }
-      dates = [...new Set(selectedIdx.flatMap(i => _bulkWeeks[i].dates))];
+      if (!bulkSelectedWeeks.length) { showToast('請選擇至少一週'); return; }
+      dates = [...new Set(bulkSelectedWeeks.flatMap(i => _bulkWeeks[i].dates))];
     } else {
       if (!bulkSelectedDays.length) { showToast('請選擇至少一個星期'); return; }
       dates = [...new Set(bulkSelectedDays.flatMap(d => getDatesForWeekday(viewYear, viewMonth, d)))];
@@ -1134,11 +1246,11 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   let pendingTaps = {}; // key(date_HHMM) -> { action: 'add'|'remove', timer, toastEl }
 
   function applyPendingVisuals() {
-    document.querySelectorAll('.slot-row[data-key]').forEach(el => {
+    document.querySelectorAll('.detail-action[data-key]').forEach(el => {
       const pending = pendingTaps[el.dataset.key];
       if (!pending) return;
-      el.classList.toggle('mine', pending.action === 'add');
       el.classList.add('pending');
+      el.textContent = pending.action === 'add' ? '排班中…（點取消）' : '取消中…（點取消）';
     });
   }
 
@@ -1170,7 +1282,7 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     const r    = dbRef(db, `schedules/${date}_${sKey(time)}/${currentUser.uid}`);
     const snap = await get(r);
     const existing = snap.val();
-    if (existing?.isLeave) { showToast('已請假，可從個人面板恢復排班'); return; }
+    if (existing?.isLeave) { showToast('已請假，請洽管理員協助恢復排班'); return; }
 
     const action = existing ? 'remove' : 'add';
     const toastEl = showUndoToast(action === 'remove' ? '已取消排班' : '已排班', () => dismissPending(key));
@@ -1213,28 +1325,20 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     const bizRow = `
       <div class="biz-toggle-row">
         <div>
-          <span style="font-size:13px">開業狀態</span>
-          <span style="font-size:11px;color:${condMet ? 'var(--green)' : 'var(--dim)'};margin-left:.5rem">
-            ${condMet ? '● 條件符合' : '○ 條件未符合'}
-          </span>
+          <span class="biz-toggle-label">開業狀態</span>
+          <span class="biz-toggle-sub" style="color:${condMet ? 'var(--green)' : 'var(--dim)'}">${condMet ? '● 條件符合' : '○ 條件未符合'}</span>
         </div>
-        <button onclick="toggleBiz('${date}')"
-          style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .85rem;
-                 border:1px solid ${biz?.isOpen ? 'var(--green)' : 'var(--border)'};
-                 color:${biz?.isOpen ? 'var(--green)' : 'var(--dim)'};
-                 background:none;cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;font-family:inherit;font-size:13px">
-          <span style="font-size:8px">●</span>${biz?.isOpen ? '預定營業' : '休業中'}
-        </button>
+        <div class="biz-toggle-right">
+          <span class="biz-toggle-state" style="color:${biz?.isOpen ? 'var(--green)' : 'var(--dim)'}">${biz?.isOpen ? '預定營業' : '休業中'}</span>
+          <div class="switch${biz?.isOpen ? ' on' : ''}" onclick="toggleBiz('${date}')"></div>
+        </div>
       </div>
       <div class="biz-toggle-row">
-        <span style="font-size:13px">交名留影</span>
-        <button onclick="togglePhotoOpen('${date}')"
-          style="display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .85rem;
-                 border:1px solid ${biz?.photoOpen === false ? 'var(--border)' : 'var(--green)'};
-                 color:${biz?.photoOpen === false ? 'var(--dim)' : 'var(--green)'};
-                 background:none;cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;font-family:inherit;font-size:13px">
-          <span style="font-size:8px">●</span>${biz?.photoOpen === false ? '本日不開放' : '本日開放'}
-        </button>
+        <span class="biz-toggle-label">交名留影</span>
+        <div class="biz-toggle-right">
+          <span class="biz-toggle-state" style="color:${biz?.photoOpen === false ? 'var(--dim)' : 'var(--green)'}">${biz?.photoOpen === false ? '本日不開放' : '本日開放'}</span>
+          <div class="switch${biz?.photoOpen === false ? '' : ' on'}" onclick="togglePhotoOpen('${date}')"></div>
+        </div>
       </div>`;
 
     const slotsHtml = TIME_SLOTS.map(t => {
@@ -1244,11 +1348,16 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
       const rows   = people.length
         ? people.map(p => `
             <div class="person-row"${p.isLeave?' style="opacity:.65"':''}>
-              <span style="${p.isLeave?'text-decoration:line-through;color:var(--red)':''}">
-                ${esc(p.displayName)}<span style="font-size:11px;color:var(--dim);margin-left:.4rem">${ROLE_LABEL[p.role]||''}${p.apostleTag?' · '+esc(p.apostleTag):''}</span>
-                ${p.isLeave?'<span style="font-size:11px;color:var(--red);margin-left:.35rem">請假</span>':''}
+              <span style="display:flex;align-items:center">
+                <span class="p-dot${p.isLeave?' leave':''}"></span>
+                <span style="${p.isLeave?'text-decoration:line-through;color:var(--red)':''}">
+                  ${esc(p.displayName)}<span style="font-size:11px;color:var(--dim);margin-left:.4rem">${ROLE_LABEL[p.role]||''}${p.apostleTag?' · '+esc(p.apostleTag):''}</span>
+                  ${p.isLeave?'<span style="font-size:11px;color:var(--red);margin-left:.35rem">請假</span>':''}
+                </span>
               </span>
-              <button class="btn btn-danger btn-sm" style="font-size:11px" onclick="removePerson('${date}','${t}','${p.uid}')">移除</button>
+              ${p.isLeave
+                ? `<button class="btn btn-outline btn-sm" style="font-size:11px" onclick="cancelLeave('${date}','${t}','${p.uid}')">恢復排班</button>`
+                : `<button class="person-remove" onclick="removePerson('${date}','${t}','${p.uid}')" title="移除">✕</button>`}
             </div>`).join('')
         : '<div style="font-size:12px;color:var(--dim);padding:.2rem 0">尚無排班</div>';
       return `<div class="day-slot-block">
@@ -1505,12 +1614,18 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
     showToast('已申請請假');
   }
 
-  async function cancelLeave(date, time) {
-    if (!currentUser) return;
-    const r = dbRef(db, `schedules/${date}_${sKey(time)}/${currentUser.uid}`);
+  // uid 預設是本人，但管理員會在日期管理視窗幫「某個請假中的人」傳入對方的 uid
+  async function cancelLeave(date, time, uid = currentUser?.uid) {
+    if (!currentUser || !uid) return;
+    const r = dbRef(db, `schedules/${date}_${sKey(time)}/${uid}`);
     await update(r, { isLeave: null, leaveAt: null });
-    await mirrorAdd(date, time, currentUser.uid);
-    sendDiscord(`✅ **${currentUser.displayName}** 取消了在 ${fmtDateDisc(date)} ${time} 的請假`, date);
+    await mirrorAdd(date, time, uid);
+    if (uid === currentUser.uid) {
+      sendDiscord(`✅ **${currentUser.displayName}** 取消了在 ${fmtDateDisc(date)} ${time} 的請假`, date);
+    } else {
+      const name = (schedData[`${date}_${sKey(time)}`] || {})[uid]?.displayName || '';
+      sendDiscord(`🔧 管理員 **${currentUser.displayName}** 幫 **${name}** 恢復了 ${fmtDateDisc(date)} ${time} 的排班`, date);
+    }
     showToast('已恢復排班');
   }
 
@@ -1576,12 +1691,12 @@ import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, bro
   // ── Export globals for onclick handlers ──────────────────────
   Object.assign(window, {
     signInGoogle, doSignOut, doBootstrap, doRegister,
-    setTab, setScheduleSubTab, prevMonth, nextMonth,
-    openSlotView, closeSlotView, tapSlot,
+    setTab, setScheduleSubTab, prevMonth, nextMonth, selectDay,
+    tapSlot,
     openDayModal, closeDayModal, removePerson, toggleBiz, togglePhotoOpen,
     openAddModal, closeAddModal, confirmAdd,
     openAnnoModal, closeAnnoModal, saveAnnouncement, clearAnnouncement,
-    openBulkModal, closeBulkModal, confirmBulk, setBulkMode, toggleBulkDay, onWeekCheck,
+    openBulkModal, closeBulkModal, confirmBulk, setBulkMode, toggleBulkDay, toggleBulkWeek, toggleBulkSlot,
     clearMonthSchedule, clearAllMonthSchedules, saveMemo,
     openExportModal, closeExportModal, downloadScheduleImg,
     requestLeave, cancelLeave,
