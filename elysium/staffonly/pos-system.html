@@ -681,8 +681,8 @@
     .brow-sub { font-size: 12.5px; color: var(--dim); margin-top: 2px; }
 
     /* ══════════════ 會眾資料／名痕加成／統計報表／人員管理（新版面共用元件） ══════════════ */
-    .member-row { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: .75rem .95rem; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: space-between; gap: .8rem; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; margin-bottom: .55rem; }
-    .member-row:hover { border-color: var(--gold); }
+    .member-row { padding: .65rem .15rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: .8rem; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; }
+    .member-row:hover { background: var(--gold-dim); }
     .member-name { font-size: .92rem; font-weight: 500; }
     .member-sub { font-size: 12px; color: var(--dim); margin-top: .15rem; }
     .member-pts { text-align: right; flex-shrink: 0; }
@@ -2152,6 +2152,7 @@
       const timed = events.filter(e => e.type==='timed');
 
       document.getElementById('pos-content').innerHTML = `
+        <div style="max-width:760px;width:100%;margin:0 auto">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
           <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">名痕加成</span>
           <button class="btn btn-outline" onclick="backToCustomers()">← 返回客戶</button>
@@ -2247,6 +2248,7 @@
           <div id="ev-list-timed">
             ${renderEventGroup(timed)}
           </div>
+        </div>
         </div>`;
 
       // 記住上次選的類型
@@ -3028,6 +3030,7 @@
       activeId = null;
       renderSidebar();
       document.getElementById('pos-content').innerHTML = `
+        <div style="max-width:760px;width:100%;margin:0 auto">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
           <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">人員管理</span>
           <button class="btn btn-outline" onclick="backToCustomers()">← 返回客戶</button>
@@ -3055,7 +3058,7 @@
             : `<div style="font-size:13px;color:var(--dim)" id="pilgrims-list">尚無引路人。</div>`}
         </div>
 
-        `;
+        </div>`;
     }
 
     function addPilgrim() {
@@ -3132,6 +3135,7 @@
         ['totalSpend','累計消費'], ['pointsTotal','名痕'], ['lastVisit','最後紀錄'],
       ];
       document.getElementById('pos-content').innerHTML = `
+        <div style="max-width:760px;width:100%;margin:0 auto">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
           <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">會眾資料</span>
           <span style="font-size:14px;color:var(--dim)">共 ${customers.length} 位</span>
@@ -3160,7 +3164,8 @@
                 <div class="member-pts-val">${c.pointsTotal||0} pt</div>
                 <div class="member-pts-lbl">${c.hasRedeemedUltimate ? '已授名' : ((c.pointsTotal||0)>=666 && c.totalSpend>=33333333) ? '可授名' : '名痕'}</div>
               </div>
-            </div>`).join('')}`;
+            </div>`).join('')}
+        </div>`;
     }
     function toggleRosterSortDir() { rosterSort.asc = !rosterSort.asc; showRosterPage(); }
 
@@ -3356,6 +3361,7 @@
         </div>`;
 
       document.getElementById('pos-content').innerHTML = `
+        <div style="max-width:760px;width:100%;margin:0 auto">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
           <div style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">統計報表</div>
           <button class="btn btn-gold btn-sm" id="recompute-board-btn" onclick="recomputeContributionBoard()">重算公開榜單</button>
@@ -3484,6 +3490,7 @@
               <span style="font-size:14px;color:${metSpend?'var(--green)':'var(--gold)'};white-space:nowrap;min-width:110px;text-align:right">${c.spend.toLocaleString()} Gil</span>
             </div>`;
               }).join('')}
+        </div>
         </div>`;
     }
 
@@ -3781,6 +3788,7 @@
       const profit    = houseTotal;
 
       document.getElementById('pos-content').innerHTML = `
+        <div style="max-width:760px;width:100%;margin:0 auto">
         <div style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold);margin-bottom:1.25rem">當日結帳</div>
 
         <div class="settle-souvenir">
@@ -3846,6 +3854,7 @@
           <div class="settle-profit-val">${profit < 0 ? '－' : ''}${Math.abs(profit).toLocaleString()} Gil</div>
         </div>
         `}
+        </div>
       `;
     }
 
