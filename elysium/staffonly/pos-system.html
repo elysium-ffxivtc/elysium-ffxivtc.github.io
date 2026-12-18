@@ -838,6 +838,21 @@
     </div>
   </div>
 
+  <!-- 餐點明細 Modal -->
+  <div class="modal-overlay" id="modal-order-peek" onclick="if(event.target===this)closeOrderPeek()">
+    <div class="modal-box" style="max-width:340px">
+      <div class="modal-title">餐點明細</div>
+      <div style="font-size:13px;color:var(--dim);margin-bottom:1rem" id="order-peek-sub"></div>
+      <div class="pos-card-title" style="margin-bottom:.5rem">服務項目</div>
+      <div id="order-peek-svc" style="margin-bottom:1rem"></div>
+      <div class="pos-card-title" style="margin-bottom:.5rem">點餐（點項目可打勾確認已送餐）</div>
+      <div id="order-peek-list"></div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeOrderPeek()">關閉</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 新增 / 編輯客戶 Modal -->
   <div class="modal-overlay" id="modal-customer">
     <div class="modal-box">
@@ -2688,6 +2703,14 @@
         <div style="font-size:11px;color:${over ? 'var(--red)' : 'var(--dim)'};margin-top:.2rem">${txt}</div>
       </div>`;
     }
+    // 已完成卡片顯示實際結束時間／服務時長（completedAt 本來就有存，只是沒顯示出來）
+    function boardEndedInfo(v) {
+      if (!v.completedAt) return '';
+      const end = new Date(v.completedAt);
+      const endStr = `${String(end.getHours()).padStart(2,'0')}:${String(end.getMinutes()).padStart(2,'0')}`;
+      const durTxt = v.startedAt ? `（服務約 ${Math.max(0, Math.round((v.completedAt - v.startedAt) / 60000))} 分鐘）` : '';
+      return `<div style="font-size:11.5px;color:var(--dim);margin:.3rem 0">實際結束 ${endStr}${durTxt}</div>`;
+    }
     setInterval(() => { if (currentNav === 'customer' && !activeId) showBoardPage(); }, 20000);
 
     function boardGroupBtn(v) {
@@ -2797,6 +2820,7 @@
             <div style="display:flex;align-items:center;gap:.6rem">
               <div class="vcard-apostle"><span class="vcard-apostle-dot"></span>${esc(v.apostleName)}</div>
               ${boardGroupBtn(v)}
+              <button class="btn btn-outline btn-sm" onclick="openOrderPeek('${v.id}')">餐點明細</button>
               <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
               <button class="btn btn-sm" style="color:var(--green);border:1px solid var(--green);background:none" onclick="markVisitDone('${v.id}')">完成</button>
             </div>
@@ -2811,10 +2835,12 @@
           </div>
           <div class="vcard-pills">${boardPills(v)}</div>
           ${boardGroupBadge(v)}
+          ${boardEndedInfo(v)}
           <div class="vcard-foot">
             <div class="vcard-amount">${(v.total||0).toLocaleString()} Gil</div>
             <div style="display:flex;align-items:center;gap:.6rem">
               <div class="vcard-apostle" style="color:var(--dim)">${v.apostleName ? esc(v.apostleName) : '—'}</div>
+              ${v.mode !== 'checkin' ? `<button class="btn btn-outline btn-sm" onclick="openOrderPeek('${v.id}')">餐點明細</button>` : ''}
               ${v.mode !== 'checkin' ? `<button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>` : ''}
               ${v.completedAt ? `<button class="btn btn-outline btn-sm" onclick="undoVisitDone('${v.id}')">復原</button>` : ''}
             </div>
@@ -2895,6 +2921,54 @@
       v.completedAt = null;
       save('pos_visits', visits);
       if (currentNav === 'customer' && !activeId) showBoardPage();
+    }
+
+    // ── 餐點明細小窗（接待中／已完成卡片用，快速查看服務＋點餐內容，可逐項打勾確認送餐） ──
+    let _peekVisitId = null;
+    function openOrderPeek(visitId) {
+      _peekVisitId = visitId;
+      renderOrderPeek();
+      document.getElementById('modal-order-peek').classList.add('open');
+    }
+    function closeOrderPeek() {
+      document.getElementById('modal-order-peek').classList.remove('open');
+      _peekVisitId = null;
+    }
+    function renderOrderPeek() {
+      const v = visits.find(x => x.id === _peekVisitId);
+      if (!v) return;
+      const c = customers.find(x => x.id === v.customerId);
+
+      const svcLines = (v.services || []).map(sid => {
+        const svc = SERVICES.find(s => s.id === sid);
+        if (!svc) return '';
+        const amount = sid === 'nomen30' ? nomenPrice(v.apostleName) : svc.price;
+        return `<div class="visit-hist-row"><span>${esc(svc.name)}</span><span>${amount.toLocaleString()} Gil</span></div>`;
+      });
+      (v.photoExtras || []).forEach((name, i) => {
+        if (!name) return;
+        const sig = (v.photoExtraSigs || [])[i];
+        svcLines.push(`<div class="visit-hist-row"><span>多人合照${sig ? '＋加簽名' : ''}（${esc(name)}）</span><span>${(20000 + (sig?20000:0)).toLocaleString()} Gil</span></div>`);
+      });
+      document.getElementById('order-peek-svc').innerHTML = svcLines.filter(Boolean).join('') || `<div style="font-size:13px;color:var(--dim)">無</div>`;
+
+      const orders = v.orders || [];
+      const servedCount = orders.filter(o => o.served).length;
+      document.getElementById('order-peek-sub').textContent =
+        (c ? c.name : '') + (orders.length ? `　已送餐 ${servedCount} / ${orders.length} 項` : '');
+      document.getElementById('order-peek-list').innerHTML = orders.length ? orders.map((o, i) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--border)">
+          <input type="checkbox" class="pos-check" id="order-peek-${i}" ${o.served?'checked':''} onchange="toggleOrderServed(${i})">
+          <label class="pos-check-lbl" for="order-peek-${i}" style="flex:1">${esc(o.name)}${o.forName?`（${esc(o.forName)}）`:''} × ${o.qty}${o.served?' ・已送餐':''}</label>
+          <span style="font-size:13px;color:var(--dim)">${(o.price*o.qty).toLocaleString()} Gil</span>
+        </div>`).join('') : `<div style="font-size:13px;color:var(--dim)">尚無點餐紀錄</div>`;
+    }
+    function toggleOrderServed(i) {
+      const v = visits.find(x => x.id === _peekVisitId);
+      if (!v || !v.orders[i]) return;
+      v.orders[i].served = !v.orders[i].served;
+      save('pos_visits', visits);
+      renderOrderPeek();
     }
 
     // ────────────────────────────────────────────────────────────
@@ -3340,7 +3414,7 @@
                 <span style="font-size:14px;color:var(--gold);min-width:30px;text-align:right">${a.count}</span>
               </div>`).join('')}
             <div style="border-top:1px solid var(--border);margin:.6rem 0"></div>
-            <div class="pos-card-title" style="margin-bottom:.4rem">不指定派案排行</div>
+            <div class="pos-card-title" style="margin-bottom:.4rem">使徒接待排行（不指定）</div>
             ${!apostleRankUnspec.length
               ? `<div style="font-size:14px;color:var(--dim);text-align:center;padding:.5rem 0">尚無資料</div>`
               : apostleRankUnspec.slice(0,6).map((a,i) => `
@@ -3463,7 +3537,8 @@
         else                   _svItems[itemId].qty   = Math.max(1, parseInt(val) || 1);
       }
       if (id === 'settle-num-pilgrims') _numPilgrims = Math.max(1, parseInt(val) || 1);
-      const pos = document.getElementById(id)?.selectionStart;
+      let pos = null;
+      try { pos = document.getElementById(id)?.selectionStart ?? null; } catch(e) {}
       showSettlementPage();
       const el = document.getElementById(id);
       if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch(e) {} }
@@ -3547,6 +3622,8 @@
       const svPool   = Math.floor(svTotal * 0.2); // 使徒總池
       const svPilgrim  = svTotal - svHouse - svPool;
       const svPerA   = numA > 0 ? Math.floor(svPool / numA) : 0;
+      const realApostleNames = names.filter(n => n !== '（未指定）');
+      const svApostleLeftover = svPool - svPerA * realApostleNames.length;
 
       // 匯總
       let totNomen = 0, totPhotos = 0, totPhotoExtras = 0, totPhotoSig = 0, totOrders = 0, totHouseOther = 0;
@@ -3591,17 +3668,22 @@
 
       const numPilgrimsEff  = PILGRIMS.length ? (_selectedPilgrims.length || PILGRIMS.length) : _numPilgrims;
       const numApostlesEff  = names.filter(n => n !== '（未指定）').length || 1;
-      const houseTotal = Math.floor(totWreath * 0.7) + photoHouseCut + svHouse + totOrdersRegular + specialHouseCut + totHouseOther;
+      const entryApostlePool = Math.floor(totWreath * 0.1);
+      const wCutPerApostle = totWreath > 0 ? Math.floor(entryApostlePool / numApostlesEff) : 0;
+      const entryApostleLeftover = totWreath > 0 ? entryApostlePool - wCutPerApostle * realApostleNames.length : 0;
+      let houseTotal = Math.floor(totWreath * 0.7) + photoHouseCut + svHouse + totOrdersRegular + specialHouseCut + totHouseOther + entryApostleLeftover + svApostleLeftover;
 
       // 使徒區塊
       const apostleBlocks = names.filter(n => n !== '（未指定）').map(name => {
         const a = aMap[name];
-        const wCut  = totWreath > 0 ? Math.floor(Math.floor(totWreath * 0.1) / numApostlesEff) : 0;
+        const wCut  = wCutPerApostle;
         const nCut  = a.nomen;
         const pCut  = a.photos * 20000;
         const exCut = a.photoExtras * 20000;
         const sCut  = svPerA;
-        const sub   = wCut + nCut + pCut + exCut + sCut;
+        const sp    = specialMap[name];
+        const spCut = sp ? sp.qty * SPECIAL_COMMISSION : 0;
+        const sub   = wCut + nCut + pCut + exCut + sCut + spCut;
 
         const rows = [
           totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numApostlesEff}）</span><span class="settle-row-base">${Math.floor(totWreath*0.1).toLocaleString()}</span><span class="settle-row-rate">÷ ${numApostlesEff}</span><span class="settle-row-cut">${wCut.toLocaleString()}</span></div>` : '',
@@ -3609,6 +3691,7 @@
           a.photos      ? `<div class="settle-row"><span class="settle-row-lbl">交名留影</span><span class="settle-row-base">${a.photos} 張</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${pCut.toLocaleString()}</span></div>` : '',
           a.photoExtras ? `<div class="settle-row"><span class="settle-row-lbl">多人合照</span><span class="settle-row-base">${a.photoExtras} 人</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${exCut.toLocaleString()}</span></div>` : '',
           svTotal       ? `<div class="settle-row"><span class="settle-row-lbl">紀念品分潤（÷ ${numA} 人）</span><span class="settle-row-base">${svPool.toLocaleString()}</span><span class="settle-row-rate">÷ ${numA}</span><span class="settle-row-cut">${sCut.toLocaleString()}</span></div>` : '',
+          sp            ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響${sp.tag?'（'+esc(sp.tag)+'）':''}</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
         ].filter(Boolean).join('');
 
         return `<div class="settle-block">
@@ -3622,7 +3705,7 @@
 
       const apostleTotal = names.reduce((s, n) => {
         const a = aMap[n];
-        const wc = n !== '（未指定）' && totWreath > 0 ? Math.floor(Math.floor(totWreath*0.1) / numApostlesEff) : 0;
+        const wc = n !== '（未指定）' ? wCutPerApostle : 0;
         return s + wc + a.nomen + a.photos*20000 + a.photoExtras*20000 + svPerA;
       }, 0);
       // Pilgrim photo cuts (separate from pilgrim pool)
@@ -3650,12 +3733,15 @@
         const svShare     = svPilgrim   && numPilgrimsEff > 0 ? Math.floor(svPilgrim / numPilgrimsEff) : 0;
         const pCut  = (a.photos || 0) * 20000;
         const exCut = (a.photoExtras || 0) * 20000;
-        const sub   = wreathShare + svShare + pCut + exCut;
+        const sp    = specialMap[name];
+        const spCut = sp ? sp.qty * SPECIAL_COMMISSION : 0;
+        const sub   = wreathShare + svShare + pCut + exCut + spCut;
         const rows = [
           totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${Math.floor(totWreath*0.2).toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${wreathShare.toLocaleString()}</span></div>` : '',
           svPilgrim   ? `<div class="settle-row"><span class="settle-row-lbl">紀念品分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${svPilgrim.toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${svShare.toLocaleString()}</span></div>` : '',
           pCut      ? `<div class="settle-row"><span class="settle-row-lbl">交名留影</span><span class="settle-row-base">${a.photos} 張</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${pCut.toLocaleString()}</span></div>` : '',
           exCut     ? `<div class="settle-row"><span class="settle-row-lbl">多人合照</span><span class="settle-row-base">${a.photoExtras} 人</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${exCut.toLocaleString()}</span></div>` : '',
+          sp        ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響${sp.tag?'（'+esc(sp.tag)+'）':''}</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
         ].filter(Boolean).join('');
         return `<div class="settle-block">
           <div class="settle-block-hdr">
@@ -3667,22 +3753,31 @@
       }).join('') : '';
 
       const pilgrimPool = Math.floor(totWreath * 0.2) + svPilgrim;
+      const pilgrimRecipientCount = _pilgrimBlockList.length;
+      const wreathSharePerPilgrim = pilgrimRecipientCount ? Math.floor(Math.floor(totWreath * 0.2) / pilgrimRecipientCount) : 0;
+      const svSharePerPilgrim     = pilgrimRecipientCount ? Math.floor(svPilgrim / pilgrimRecipientCount) : 0;
+      const pilgrimPoolPaid = (wreathSharePerPilgrim + svSharePerPilgrim) * pilgrimRecipientCount;
+      const pilgrimPoolLeftover = pilgrimPool - pilgrimPoolPaid;
 
-      // 心像殘響分潤明細（無論當日有無排班都列出）
-      const specialSettleBlock = Object.keys(specialMap).length ? `
+      // 心像殘響分潤明細：當天已上班（使徒/引路人）的併入自己的薪酬卡片，這裡只列當天沒上班卻有這筆收入的人
+      const onDutySet = new Set([...realApostleNames, ..._pilgrimBlockList]);
+      const offDutySpecial = Object.entries(specialMap).filter(([name]) => !onDutySet.has(name));
+      const offDutySpecialTotal = offDutySpecial.reduce((s,[,v]) => s + v.qty * SPECIAL_COMMISSION, 0);
+      const specialSettleBlock = offDutySpecial.length ? `
         <div class="settle-block" style="margin-bottom:1.1rem">
           <div class="settle-block-hdr">
-            <span class="settle-block-name">心像殘響分潤</span>
-            <span class="settle-block-total">${totSpecialCommission.toLocaleString()} Gil</span>
+            <span class="settle-block-name">心像殘響分潤（當天未上班）</span>
+            <span class="settle-block-total">${offDutySpecialTotal.toLocaleString()} Gil</span>
           </div>
           <div class="settle-rows">
-            ${Object.entries(specialMap).map(([name, s]) => `<div class="settle-row"><span class="settle-row-lbl">${esc(name)}${s.tag?'（'+esc(s.tag)+'）':''}</span><span class="settle-row-base">${s.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${(s.qty*SPECIAL_COMMISSION).toLocaleString()}</span></div>`).join('')}
+            ${offDutySpecial.map(([name, s]) => `<div class="settle-row"><span class="settle-row-lbl">${esc(name)}${s.tag?'（'+esc(s.tag)+'）':''}</span><span class="settle-row-base">${s.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${(s.qty*SPECIAL_COMMISSION).toLocaleString()}</span></div>`).join('')}
           </div>
         </div>` : '';
 
+      houseTotal += pilgrimPoolLeftover;
       const recorded  = tv.reduce((s,v) => s + (v.total||0), 0);
       const revenue   = recorded + svTotal;
-      const wages     = apostleTotal + pilgrimPool + pilgrimPhotoCuts + totSpecialCommission;
+      const wages     = apostleTotal + pilgrimPoolPaid + pilgrimPhotoCuts + totSpecialCommission;
       const profit    = houseTotal;
 
       document.getElementById('pos-content').innerHTML = `
@@ -3730,6 +3825,7 @@
               totOrdersRegular ? `<div class="settle-row"><span class="settle-row-lbl">餐飲</span><span class="settle-row-base">${totOrdersRegular.toLocaleString()}</span><span class="settle-row-rate">× 100%</span><span class="settle-row-cut">${totOrdersRegular.toLocaleString()}</span></div>` : '',
               totSpecialRevenue ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響（扣店員分潤）</span><span class="settle-row-base">${totSpecialRevenue.toLocaleString()}</span><span class="settle-row-rate">－ ${totSpecialCommission.toLocaleString()}</span><span class="settle-row-cut">${specialHouseCut.toLocaleString()}</span></div>` : '',
               totHouseOther ? `<div class="settle-row"><span class="settle-row-lbl">其他</span><span class="settle-row-base">${totHouseOther.toLocaleString()}</span><span class="settle-row-rate">× 100%</span><span class="settle-row-cut">${totHouseOther.toLocaleString()}</span></div>` : '',
+              (entryApostleLeftover + svApostleLeftover + pilgrimPoolLeftover) ? `<div class="settle-row"><span class="settle-row-lbl">分潤池零頭（除不盡／當天無人可分）</span><span class="settle-row-base">—</span><span class="settle-row-rate">歸店家</span><span class="settle-row-cut">${(entryApostleLeftover + svApostleLeftover + pilgrimPoolLeftover).toLocaleString()}</span></div>` : '',
             ].filter(Boolean).join('') || '<div style="font-size:13px;color:var(--dim);padding:.2rem 0">無紀錄</div>'}
           </div>
         </div>
@@ -3742,7 +3838,7 @@
           <div class="settle-grand-val">${revenue.toLocaleString()} Gil</div>
         </div>
         <div class="settle-wages">
-          <span>薪酬支出（使徒 ${apostleTotal.toLocaleString()} ＋ 引路人 ${(pilgrimPool + pilgrimPhotoCuts).toLocaleString()}${totSpecialCommission ? ` ＋ 心像殘響 ${totSpecialCommission.toLocaleString()}` : ''}）</span>
+          <span>薪酬支出（使徒 ${apostleTotal.toLocaleString()} ＋ 引路人 ${(pilgrimPoolPaid + pilgrimPhotoCuts).toLocaleString()}${totSpecialCommission ? ` ＋ 心像殘響 ${totSpecialCommission.toLocaleString()}` : ''}）</span>
           <span style="color:var(--red)">－ ${wages.toLocaleString()} Gil</span>
         </div>
         <div class="settle-profit ${profit >= 0 ? 'pos' : 'neg'}">
