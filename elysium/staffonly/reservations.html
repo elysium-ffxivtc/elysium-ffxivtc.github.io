@@ -38,8 +38,6 @@
     .res-hdr-main { display: flex; align-items: baseline; gap: 1rem; flex-shrink: 0; }
     .res-date { font-family: 'Noto Serif TC', serif; font-size: 1.3rem; letter-spacing: .05em; color: var(--text); }
     .res-date-time { margin-left: .7em; }
-    .res-hdr-divider { width: 1px; height: 1.1rem; background: var(--border); }
-    .res-total { font-family: 'Noto Serif TC', serif; font-size: 1rem; letter-spacing: .08em; color: var(--gold); }
     .res-hdr-line { flex: 1; height: 1px; background: var(--border); min-width: 2rem; }
     .res-status-pill { font-size: 12.5px; padding: .35rem 1rem; border: 1px solid var(--border); border-radius: 999px; color: var(--dim); white-space: nowrap; letter-spacing: .05em; }
     .res-status-pill.new { color: var(--gold); border-color: var(--gold); }
@@ -66,7 +64,9 @@
     .res-note { border-left: 2px solid var(--gold); background: rgba(156,122,53,.05); padding: .8rem 1.1rem; }
     .res-note + .res-note { margin-top: .5rem; }
     .res-note-label { font-family: 'Noto Serif TC', serif; font-size: 12px; color: var(--dim); margin-bottom: .35rem; }
-    .res-note-body { font-family: 'Noto Sans TC', sans-serif; font-size: .8rem; color: var(--text); white-space: pre-wrap; }
+    .res-note-body { font-family: 'Noto Sans TC', sans-serif; font-size: .8rem; color: var(--text); white-space: pre-wrap; max-height: 4.4em; overflow: hidden; }
+    .res-note-body.expanded { max-height: none; }
+    .res-note-toggle { font-size: 11px; color: var(--gold); margin-top: .35rem; display: inline-block; }
 
     .res-actions { display: flex; gap: .5rem; margin-top: .9rem; }
 
@@ -117,6 +117,10 @@
 <header class="hdr">
   <div class="hdr-title">✦ 安息地 · 預約管理</div>
   <div style="display:flex;align-items:center;gap:.85rem">
+    <div class="registry-switch-wrap">
+      <span>截圖模式（隱藏 Discord ID）</span>
+      <button id="screenshot-toggle-btn" class="switch" onclick="toggleScreenshotMode()"><span class="switch-knob"></span></button>
+    </div>
     <div id="registry-toggle-wrap" class="registry-switch-wrap" style="display:none">
       <span id="registry-toggle-label">預約頁</span>
       <button id="registry-toggle-btn" class="switch" onclick="toggleRegistryOpen()"><span class="switch-knob"></span></button>
@@ -197,6 +201,7 @@ let apostles = {};
 let customers = {};
 let filter = 'new';
 let registryOpen = true;
+let screenshotMode = false;
 
 onAuthStateChanged(auth, async user => {
   if (!user || user.isAnonymous) { showAuth('login'); return; }
@@ -252,6 +257,12 @@ function renderRegistryToggle() {
   document.getElementById('registry-toggle-wrap').style.display = 'flex';
   document.getElementById('registry-toggle-btn').classList.toggle('on', registryOpen);
   document.getElementById('registry-toggle-label').textContent = registryOpen ? '預約頁：開放中' : '預約頁：已暫停';
+}
+
+function toggleScreenshotMode() {
+  screenshotMode = !screenshotMode;
+  document.getElementById('screenshot-toggle-btn').classList.toggle('on', screenshotMode);
+  render();
 }
 
 async function toggleRegistryOpen() {
@@ -543,12 +554,13 @@ function render() {
     const col5 = visitType === 'seat'
       ? `<div class="res-col-cat">人數</div><div class="res-col-field"><div class="res-field-value">${r.seatCount || 0} 人</div></div>`
       : `<div class="res-col-cat">儀式</div><div class="res-col-field"><div class="res-field-value">${esc(svcNames)}</div></div>`;
+    const dcIdField = screenshotMode
+      ? `<span>（已隱藏）</span>`
+      : `<span class="copyable" onclick="copyField(this)" title="點擊複製">${esc(r.contact)}</span>`;
     return `<div class="res-card">
       <div class="res-hdr">
         <div class="res-hdr-main">
           <span class="res-date">${esc(r.date)}<span class="res-date-time">${esc(r.time)}</span></span>
-          <span class="res-hdr-divider"></span>
-          <span class="res-total">${(r.total||0).toLocaleString()} Gil</span>
         </div>
         <span class="res-hdr-line"></span>
         <span class="res-status-pill ${status}">${STATUS_LABEL[status] || status}${r.noShow ? '・缺席' : ''}${r.notified ? '・已通知' : ''}</span>
@@ -560,7 +572,7 @@ function render() {
         </div>
         <div class="res-col">
           <div class="res-col-cat">Discord ID</div>
-          <div class="res-col-field"><div class="res-field-value"><span class="copyable" onclick="copyField(this)" title="點擊複製">${esc(r.contact)}</span></div></div>
+          <div class="res-col-field"><div class="res-field-value">${dcIdField}</div></div>
         </div>
         <div class="res-col">
           <div class="res-col-cat">RP 程度</div>
@@ -576,8 +588,8 @@ function render() {
       ${(r.rpNote || r.notes || (r.companions && r.companions.length)) ? `
         <div class="res-divider-sparkle"><span class="res-divider-sparkle-icon">✦</span></div>
         ${(r.companions && r.companions.length) ? `<div class="res-note"><div class="res-note-label">同行者</div><div class="res-note-body">${r.companions.map(c => `${esc(c.gameName)}（${esc(c.server)}）`).join('、')}</div></div>` : ''}
-        ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div></div>` : ''}
-        ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div></div>`  : ''}
+        ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div><span class="res-note-toggle" onclick="toggleNoteBody(this)">展開</span></div>` : ''}
+        ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div><span class="res-note-toggle" onclick="toggleNoteBody(this)">展開</span></div>`  : ''}
       ` : ''}
       ${status === 'new' ? `<div class="res-actions">
         <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
@@ -706,6 +718,12 @@ async function cancelReservation(id) {
   showToast('已取消，時段已釋放');
 }
 
+function toggleNoteBody(btn) {
+  const body = btn.previousElementSibling;
+  body.classList.toggle('expanded');
+  btn.textContent = body.classList.contains('expanded') ? '收起' : '展開';
+}
+
 function copyField(el) {
   const text = el.textContent.trim();
   if (!text) return;
@@ -738,7 +756,7 @@ Object.assign(window, {
   openEditModal, closeEditModal, editSetVisitType, editToggleService, editSetApostle, editSetSeatType,
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
-  editSetCompanionName, editSetCompanionServer, saveEdit, copyField,
+  editSetCompanionName, editSetCompanionServer, saveEdit, copyField, toggleNoteBody, toggleScreenshotMode,
 });
 </script>
 </body>
