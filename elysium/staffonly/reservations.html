@@ -136,7 +136,6 @@
       <span>截圖模式</span>
       <button id="screenshot-toggle-btn" class="switch" onclick="toggleScreenshotMode()"><span class="switch-knob"></span></button>
     </div>
-    <button class="btn btn-outline btn-sm" onclick="exportResImage()">匯出圖片</button>
     <div id="registry-toggle-wrap" class="registry-switch-wrap" style="display:none">
       <span id="registry-toggle-label">預約頁</span>
       <button id="registry-toggle-btn" class="switch" onclick="toggleRegistryOpen()"><span class="switch-knob"></span></button>
@@ -290,18 +289,6 @@ function downscaleCanvas(canvas, targetWidth) {
   out.height = Math.round(canvas.height * ratio);
   out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
   return out;
-}
-
-async function exportResImage() {
-  const el = document.getElementById('res-list');
-  const collapsed = [...el.querySelectorAll('.res-note-body:not(.expanded)')];
-  collapsed.forEach(b => b.classList.add('expanded'));
-  const canvas = await window.html2canvas(el, { backgroundColor: '#f3f1ee', scale: 2, useCORS: true, windowWidth: 1100 });
-  collapsed.forEach(b => b.classList.remove('expanded'));
-  const a = document.createElement('a');
-  a.download = `安息地預約_${todayStr()}.png`;
-  a.href = canvas.toDataURL('image/png');
-  a.click();
 }
 
 async function exportCardImage(id) {
@@ -913,7 +900,7 @@ Object.assign(window, {
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
   editSetCompanionName, editSetCompanionServer, saveEdit, copyField, toggleAllNotes, toggleScreenshotMode,
-  toggleDateGroup, exportResImage, exportCardImage,
+  toggleDateGroup, exportCardImage,
 });
 </script>
 </body>
