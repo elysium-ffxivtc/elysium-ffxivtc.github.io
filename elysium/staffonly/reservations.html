@@ -72,7 +72,9 @@
     .res-note-body { font-family: 'Noto Sans TC', sans-serif; font-size: .8rem; color: var(--text); white-space: pre-wrap; max-height: 4.4em; overflow: hidden; }
     .res-note-body.expanded { max-height: none; }
 
-    .res-actions { display: flex; gap: .5rem; margin-top: .9rem; }
+    .res-created-row { font-size: 11px; color: var(--dim); margin-top: .9rem; }
+    body.screenshot-mode .res-created-row { display: none; }
+    .res-actions { display: flex; gap: .5rem; margin-top: .5rem; }
     body.screenshot-mode .res-actions { display: none; }
     .dcid-mask { color: var(--dim); letter-spacing: .15em; }
 
@@ -537,6 +539,14 @@ async function saveEdit() {
   showToast('已更新預約');
 }
 
+function formatCreatedAt(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d)) return '—';
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function formatDateLabel(d) {
   if (!d) return '未填日期';
   const dt = new Date(d + 'T00:00:00');
@@ -561,7 +571,7 @@ function render() {
   entries.forEach(e => (groups[e[1].date || ''] = groups[e[1].date || ''] || []).push(e));
   const dates = Object.keys(groups).sort();
   dates.forEach(d => groups[d].sort((a, b) =>
-    (a[1].time || '').localeCompare(b[1].time || '') || (b[1].createdAt || '').localeCompare(a[1].createdAt || '')));
+    (a[1].time || '').localeCompare(b[1].time || '') || (a[1].createdAt || '').localeCompare(b[1].createdAt || '')));
 
   list.innerHTML = dates.map(d => `
     <div class="res-date-group-hdr">${esc(formatDateLabel(d))}<span class="res-date-group-count">${groups[d].length} 筆</span></div>
@@ -620,6 +630,7 @@ function cardHtml(id, r) {
         ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div></div>` : ''}
         ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div></div>`  : ''}
       ` : ''}
+      <div class="res-created-row">進單時間：${esc(formatCreatedAt(r.createdAt))}</div>
       ${status === 'new' ? `<div class="res-actions">
         <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
         <button class="btn btn-green btn-sm" onclick="markCompleted('${id}')">標記確認</button>
