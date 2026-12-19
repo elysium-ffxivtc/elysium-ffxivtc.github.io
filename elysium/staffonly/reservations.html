@@ -647,25 +647,43 @@ function toggleDateGroup(d) {
   render();
 }
 
-function sameVisitor(a, b) {
-  return sanitizeKey(a.gameName) + '_' + a.server === sanitizeKey(b.gameName) + '_' + b.server
-    && (a.apostle || 'none') === (b.apostle || 'none');
+function visitorKey(r) {
+  return sanitizeKey(r.gameName) + '_' + r.server + '_' + (r.apostle || 'none');
 }
 function isAdjacentSlot(t1, t2) {
   const i1 = EDIT_TIME_SLOTS.indexOf(t1), i2 = EDIT_TIME_SLOTS.indexOf(t2);
   return i1 >= 0 && i2 - i1 === 1;
 }
 
+// 同一時段可能有不同會眾交錯排列（依進單時間/使徒排序造成），併單要先依會眾分組再找連續時段，
+// 不能只看陣列上誰跟誰相鄰，否則交錯的另一組訂單會把原本該併的兩筆拆開。
 function buildUnits(rows) {
-  const out = [];
-  let i = 0;
-  while (i < rows.length) {
-    let j = i;
-    while (j + 1 < rows.length && sameVisitor(rows[j][1], rows[j+1][1]) && isAdjacentSlot(rows[j][1].time, rows[j+1][1].time)) j++;
-    out.push(rows.slice(i, j + 1));
-    i = j + 1;
-  }
-  return out;
+  const byVisitor = new Map();
+  rows.forEach(entry => {
+    const key = visitorKey(entry[1]);
+    if (!byVisitor.has(key)) byVisitor.set(key, []);
+    byVisitor.get(key).push(entry);
+  });
+
+  const units = [];
+  byVisitor.forEach(list => {
+    list.sort((a, b) => timeSlotIndex(a[1].time) - timeSlotIndex(b[1].time));
+    let i = 0;
+    while (i < list.length) {
+      let j = i;
+      while (j + 1 < list.length && isAdjacentSlot(list[j][1].time, list[j+1][1].time)) j++;
+      units.push(list.slice(i, j + 1));
+      i = j + 1;
+    }
+  });
+
+  units.sort((uA, uB) => {
+    const a = uA[0][1], b = uB[0][1];
+    return (timeSlotIndex(a.time) - timeSlotIndex(b.time))
+      || (a.createdAt || '').localeCompare(b.createdAt || '')
+      || (apostleOrder(a.apostle) - apostleOrder(b.apostle));
+  });
+  return units;
 }
 
 function unitsToHtml(units) {
