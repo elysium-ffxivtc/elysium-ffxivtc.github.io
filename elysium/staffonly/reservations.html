@@ -282,9 +282,22 @@ function toggleScreenshotMode() {
   render();
 }
 
+function downscaleCanvas(canvas, targetWidth) {
+  if (canvas.width <= targetWidth) return canvas;
+  const ratio = targetWidth / canvas.width;
+  const out = document.createElement('canvas');
+  out.width = targetWidth;
+  out.height = Math.round(canvas.height * ratio);
+  out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
+  return out;
+}
+
 async function exportResImage() {
   const el = document.getElementById('res-list');
+  const collapsed = [...el.querySelectorAll('.res-note-body:not(.expanded)')];
+  collapsed.forEach(b => b.classList.add('expanded'));
   const canvas = await window.html2canvas(el, { backgroundColor: '#f3f1ee', scale: 2, useCORS: true, windowWidth: 1100 });
+  collapsed.forEach(b => b.classList.remove('expanded'));
   const a = document.createElement('a');
   a.download = `安息地預約_${todayStr()}.png`;
   a.href = canvas.toDataURL('image/png');
@@ -298,8 +311,9 @@ async function exportCardImage(id) {
   wrap.style.cssText = 'position:fixed;left:-9999px;top:0;width:1050px';
   wrap.innerHTML = cardHtml(id, r, true);
   document.body.appendChild(wrap);
-  const canvas = await window.html2canvas(wrap.firstElementChild, { backgroundColor: '#f3f1ee', scale: 1, useCORS: true });
+  const raw = await window.html2canvas(wrap.firstElementChild, { backgroundColor: '#f3f1ee', scale: 2, useCORS: true });
   document.body.removeChild(wrap);
+  const canvas = downscaleCanvas(raw, 1050);
   const a = document.createElement('a');
   a.download = `安息地預約_${id}.png`;
   a.href = canvas.toDataURL('image/png');
@@ -714,11 +728,11 @@ function cardHtml(id, r, forExport) {
       ${(r.rpNote || r.notes || (r.companions && r.companions.length)) ? `
         <div class="res-divider-sparkle">
           <span class="res-divider-sparkle-icon">✦</span>
-          ${(r.rpNote || r.notes) ? `<span class="res-note-arrow" onclick="toggleAllNotes(this)" data-expanded="false">▾</span>` : ''}
+          ${(!forExport && (r.rpNote || r.notes)) ? `<span class="res-note-arrow" onclick="toggleAllNotes(this)" data-expanded="false">▾</span>` : ''}
         </div>
-        ${(r.companions && r.companions.length) ? `<div class="res-note"><div class="res-note-label">同行者</div><div class="res-note-body">${r.companions.map(c => `${esc(c.gameName)}（${esc(c.server)}）`).join('、')}</div></div>` : ''}
-        ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div></div>` : ''}
-        ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div></div>`  : ''}
+        ${(r.companions && r.companions.length) ? `<div class="res-note"><div class="res-note-label">同行者</div><div class="res-note-body${forExport?' expanded':''}">${r.companions.map(c => `${esc(c.gameName)}（${esc(c.server)}）`).join('、')}</div></div>` : ''}
+        ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body${forExport?' expanded':''}">${esc(r.rpNote)}</div></div>` : ''}
+        ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body${forExport?' expanded':''}">${esc(r.notes)}</div></div>`  : ''}
       ` : ''}
       ${forExport ? '' : `<div class="res-created-row">進單時間：${esc(formatCreatedAt(r.createdAt))}</div>
       ${status === 'new' ? `<div class="res-actions">
