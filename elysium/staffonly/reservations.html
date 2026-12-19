@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" href="../image/icon/Elysium_LOGO_mini_dark.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&family=Noto+Sans+TC:wght@300;400;500&display=swap" rel="stylesheet">
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
   <style>
     :root {
       --gold: #9c7a35; --gold-dim: rgba(156,122,53,.12);
@@ -134,6 +135,7 @@
       <span>截圖模式</span>
       <button id="screenshot-toggle-btn" class="switch" onclick="toggleScreenshotMode()"><span class="switch-knob"></span></button>
     </div>
+    <button class="btn btn-outline btn-sm" onclick="exportResImage()">匯出圖片</button>
     <div id="registry-toggle-wrap" class="registry-switch-wrap" style="display:none">
       <span id="registry-toggle-label">預約頁</span>
       <button id="registry-toggle-btn" class="switch" onclick="toggleRegistryOpen()"><span class="switch-knob"></span></button>
@@ -277,6 +279,15 @@ function toggleScreenshotMode() {
   document.getElementById('screenshot-toggle-btn').classList.toggle('on', screenshotMode);
   document.body.classList.toggle('screenshot-mode', screenshotMode);
   render();
+}
+
+async function exportResImage() {
+  const el = document.getElementById('res-list');
+  const canvas = await window.html2canvas(el, { backgroundColor: '#f3f1ee', scale: 2, useCORS: true, windowWidth: 1100 });
+  const a = document.createElement('a');
+  a.download = `安息地預約_${todayStr()}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
 }
 
 async function toggleRegistryOpen() {
@@ -868,7 +879,7 @@ Object.assign(window, {
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
   editSetCompanionName, editSetCompanionServer, saveEdit, copyField, toggleAllNotes, toggleScreenshotMode,
-  toggleDateGroup,
+  toggleDateGroup, exportResImage,
 });
 </script>
 </body>
