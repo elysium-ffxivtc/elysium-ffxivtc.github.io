@@ -543,6 +543,12 @@ async function saveEdit() {
   showToast('已更新預約');
 }
 
+function todayStr() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+
 function formatCreatedAt(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -573,7 +579,12 @@ function render() {
 
   const groups = {};
   entries.forEach(e => (groups[e[1].date || ''] = groups[e[1].date || ''] || []).push(e));
-  const dates = Object.keys(groups).sort();
+  const today = todayStr();
+  const dates = Object.keys(groups).sort((a, b) => {
+    const aFuture = a >= today, bFuture = b >= today;
+    if (aFuture !== bFuture) return aFuture ? -1 : 1;
+    return aFuture ? a.localeCompare(b) : b.localeCompare(a);
+  });
   dates.forEach(d => groups[d].sort((a, b) =>
     (a[1].time || '').localeCompare(b[1].time || '') || (a[1].createdAt || '').localeCompare(b[1].createdAt || '')));
 
