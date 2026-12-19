@@ -38,6 +38,10 @@
     .res-date-group-hdr:first-child { margin-top: 0; }
     .res-date-group-count { font-family: 'Noto Sans TC', sans-serif; font-size: 12px; color: var(--dim); letter-spacing: 0; }
 
+    .res-merge-group { border: 1px dashed var(--gold); padding: .7rem .7rem 0; margin-bottom: .9rem; }
+    .res-merge-group .res-card { margin-bottom: .7rem; }
+    .res-merge-label { font-family: 'Noto Serif TC', serif; font-size: 12px; color: var(--gold); letter-spacing: .08em; margin-bottom: .5rem; padding: 0 .3rem; }
+
     .res-hdr { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.3rem; }
     .res-hdr-main { display: flex; align-items: baseline; gap: 1rem; flex-shrink: 0; }
     .res-date { font-family: 'Noto Serif TC', serif; font-size: 1.3rem; letter-spacing: .05em; color: var(--text); }
@@ -575,9 +579,32 @@ function render() {
 
   list.innerHTML = dates.map(d => `
     <div class="res-date-group-hdr">${esc(formatDateLabel(d))}<span class="res-date-group-count">${groups[d].length} 筆</span></div>
-    ${groups[d].map(([id, r]) => cardHtml(id, r)).join('')}
+    ${renderMergedCards(groups[d])}
   `).join('');
   updateNoteArrows();
+}
+
+function sameVisitor(a, b) { return sanitizeKey(a.gameName) + '_' + a.server === sanitizeKey(b.gameName) + '_' + b.server; }
+function isAdjacentSlot(t1, t2) {
+  const i1 = EDIT_TIME_SLOTS.indexOf(t1), i2 = EDIT_TIME_SLOTS.indexOf(t2);
+  return i1 >= 0 && i2 - i1 === 1;
+}
+
+function renderMergedCards(rows) {
+  const out = [];
+  let i = 0;
+  while (i < rows.length) {
+    let j = i;
+    while (j + 1 < rows.length && sameVisitor(rows[j][1], rows[j+1][1]) && isAdjacentSlot(rows[j][1].time, rows[j+1][1].time)) j++;
+    const run = rows.slice(i, j + 1);
+    if (run.length > 1) {
+      out.push(`<div class="res-merge-group"><div class="res-merge-label">併單・${esc(run[0][1].gameName)} 連續 ${run.length} 筆</div>${run.map(([id, r]) => cardHtml(id, r)).join('')}</div>`);
+    } else {
+      out.push(cardHtml(run[0][0], run[0][1]));
+    }
+    i = j + 1;
+  }
+  return out.join('');
 }
 
 function cardHtml(id, r) {
