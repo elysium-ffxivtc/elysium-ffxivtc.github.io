@@ -82,6 +82,7 @@
     body.screenshot-mode .res-created-row { display: none; }
     .res-actions { display: flex; gap: .5rem; margin-top: .5rem; }
     body.screenshot-mode .res-actions { display: none; }
+    .res-export-row { display: flex; gap: .5rem; margin-top: .5rem; }
     .dcid-mask { color: var(--dim); letter-spacing: .15em; }
 
     .btn { padding: .38rem .85rem; font-size: 12px; border: none; font-family: inherit; transition: all .15s; }
@@ -286,6 +287,21 @@ async function exportResImage() {
   const canvas = await window.html2canvas(el, { backgroundColor: '#f3f1ee', scale: 2, useCORS: true, windowWidth: 1100 });
   const a = document.createElement('a');
   a.download = `安息地預約_${todayStr()}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+async function exportCardImage(id) {
+  const r = reservations[id];
+  if (!r) return;
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;left:-9999px;top:0;width:1050px';
+  wrap.innerHTML = cardHtml(id, r, true);
+  document.body.appendChild(wrap);
+  const canvas = await window.html2canvas(wrap.firstElementChild, { backgroundColor: '#f3f1ee', scale: 1, useCORS: true });
+  document.body.removeChild(wrap);
+  const a = document.createElement('a');
+  a.download = `安息地預約_${id}.png`;
   a.href = canvas.toDataURL('image/png');
   a.click();
 }
@@ -653,7 +669,7 @@ function renderMergedCards(rows) {
   return out.join('');
 }
 
-function cardHtml(id, r) {
+function cardHtml(id, r, forExport) {
     const status = r.status || 'new';
     const visitType = r.visitType || 'ritual';
     const svcNames = (r.services || []).map(s => SERVICE_NAME[s] || s).join('、');
@@ -663,7 +679,8 @@ function cardHtml(id, r) {
     const col5 = visitType === 'seat'
       ? `<div class="res-col-cat">人數</div><div class="res-col-field"><div class="res-field-value">${r.seatCount || 0} 人</div></div>`
       : `<div class="res-col-cat">儀式</div><div class="res-col-field"><div class="res-field-value">${esc(svcNames)}</div></div>`;
-    const dcIdField = screenshotMode
+    const maskDc = screenshotMode || forExport;
+    const dcIdField = maskDc
       ? `<span class="dcid-mask">▖▜▖▗</span>`
       : `<span class="copyable" onclick="copyField(this)" title="點擊複製">${esc(r.contact)}</span>`;
     return `<div class="res-card">
@@ -703,7 +720,7 @@ function cardHtml(id, r) {
         ${r.rpNote ? `<div class="res-note"><div class="res-note-label">備註</div><div class="res-note-body">${esc(r.rpNote)}</div></div>` : ''}
         ${r.notes  ? `<div class="res-note"><div class="res-note-label">其他備註</div><div class="res-note-body">${esc(r.notes)}</div></div>`  : ''}
       ` : ''}
-      <div class="res-created-row">進單時間：${esc(formatCreatedAt(r.createdAt))}</div>
+      ${forExport ? '' : `<div class="res-created-row">進單時間：${esc(formatCreatedAt(r.createdAt))}</div>
       ${status === 'new' ? `<div class="res-actions">
         <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
         <button class="btn btn-green btn-sm" onclick="markCompleted('${id}')">標記確認</button>
@@ -714,6 +731,9 @@ function cardHtml(id, r) {
         <button class="btn btn-outline btn-sm" onclick="toggleNotified('${id}')">${r.notified ? '取消已通知' : '標記已通知'}</button>
         <button class="btn btn-outline btn-sm" onclick="toggleNoShow('${id}')">${r.noShow ? '取消缺席標記' : '標記缺席'}</button>
       </div>` : ''}
+      <div class="res-export-row">
+        <button class="btn btn-outline btn-sm" onclick="exportCardImage('${id}')">匯出此筆圖片</button>
+      </div>`}
     </div>`;
 }
 
@@ -879,7 +899,7 @@ Object.assign(window, {
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
   editSetCompanionName, editSetCompanionServer, saveEdit, copyField, toggleAllNotes, toggleScreenshotMode,
-  toggleDateGroup, exportResImage,
+  toggleDateGroup, exportResImage, exportCardImage,
 });
 </script>
 </body>
