@@ -296,6 +296,14 @@ function apostleName(uid) {
   if (!uid || uid === 'none') return '不指定';
   return apostles[uid]?.name || uid;
 }
+function apostleOrder(uid) {
+  if (!uid || uid === 'none') return Infinity;
+  return apostles[uid]?.order ?? Infinity;
+}
+function timeSlotIndex(t) {
+  const i = EDIT_TIME_SLOTS.indexOf(t);
+  return i >= 0 ? i : Infinity;
+}
 
 function companionsNote(r) {
   if (!r.companions || !r.companions.length) return '';
@@ -587,7 +595,9 @@ function render() {
     return aFuture ? a.localeCompare(b) : b.localeCompare(a);
   });
   dates.forEach(d => groups[d].sort((a, b) =>
-    (a[1].time || '').localeCompare(b[1].time || '') || (a[1].createdAt || '').localeCompare(b[1].createdAt || '')));
+    (timeSlotIndex(a[1].time) - timeSlotIndex(b[1].time))
+    || (a[1].createdAt || '').localeCompare(b[1].createdAt || '')
+    || (apostleOrder(a[1].apostle) - apostleOrder(b[1].apostle))));
 
   list.innerHTML = dates.map(d => {
     const isPast = !!d && d < today;
