@@ -34,6 +34,10 @@
 
     .res-card { background: var(--card); border: 1px solid var(--border); padding: 1.3rem 1.5rem 1.5rem; margin-bottom: .9rem; }
 
+    .res-date-group-hdr { display: flex; align-items: baseline; justify-content: space-between; font-family: 'Noto Serif TC', serif; font-size: 1.05rem; color: var(--gold); letter-spacing: .08em; margin: 1.8rem 0 .6rem; padding-bottom: .4rem; border-bottom: 1px solid var(--border); }
+    .res-date-group-hdr:first-child { margin-top: 0; }
+    .res-date-group-count { font-family: 'Noto Sans TC', sans-serif; font-size: 12px; color: var(--dim); letter-spacing: 0; }
+
     .res-hdr { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.3rem; }
     .res-hdr-main { display: flex; align-items: baseline; gap: 1rem; flex-shrink: 0; }
     .res-date { font-family: 'Noto Serif TC', serif; font-size: 1.3rem; letter-spacing: .05em; color: var(--text); }
@@ -533,6 +537,13 @@ async function saveEdit() {
   showToast('已更新預約');
 }
 
+function formatDateLabel(d) {
+  if (!d) return '未填日期';
+  const dt = new Date(d + 'T00:00:00');
+  if (isNaN(dt)) return d;
+  return `${d}（週${'日一二三四五六'[dt.getDay()]}）`;
+}
+
 function render() {
   const list = document.getElementById('res-list');
   const entries = Object.entries(reservations)
@@ -542,12 +553,24 @@ function render() {
       if (filter === 'new')      return status === 'new' && !r.notified;
       if (filter === 'notified') return status === 'new' && !!r.notified;
       return status === filter; // completed / cancelled
-    })
-    .sort((a, b) => (b[1].createdAt || '').localeCompare(a[1].createdAt || ''));
+    });
 
   if (!entries.length) { list.innerHTML = '<div class="empty-hint">沒有符合條件的預約</div>'; return; }
 
-  list.innerHTML = entries.map(([id, r]) => {
+  const groups = {};
+  entries.forEach(e => (groups[e[1].date || ''] = groups[e[1].date || ''] || []).push(e));
+  const dates = Object.keys(groups).sort();
+  dates.forEach(d => groups[d].sort((a, b) =>
+    (a[1].time || '').localeCompare(b[1].time || '') || (b[1].createdAt || '').localeCompare(a[1].createdAt || '')));
+
+  list.innerHTML = dates.map(d => `
+    <div class="res-date-group-hdr">${esc(formatDateLabel(d))}<span class="res-date-group-count">${groups[d].length} 筆</span></div>
+    ${groups[d].map(([id, r]) => cardHtml(id, r)).join('')}
+  `).join('');
+  updateNoteArrows();
+}
+
+function cardHtml(id, r) {
     const status = r.status || 'new';
     const visitType = r.visitType || 'ritual';
     const svcNames = (r.services || []).map(s => SERVICE_NAME[s] || s).join('、');
@@ -608,8 +631,6 @@ function render() {
         <button class="btn btn-outline btn-sm" onclick="toggleNoShow('${id}')">${r.noShow ? '取消缺席標記' : '標記缺席'}</button>
       </div>` : ''}
     </div>`;
-  }).join('');
-  updateNoteArrows();
 }
 
 function updateNoteArrows() {
