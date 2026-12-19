@@ -37,6 +37,7 @@
     .res-date-group-hdr { display: flex; align-items: baseline; justify-content: space-between; font-family: 'Noto Serif TC', serif; font-size: 1.05rem; color: var(--gold); letter-spacing: .08em; margin: 1.8rem 0 .6rem; padding-bottom: .4rem; border-bottom: 1px solid var(--border); }
     .res-date-group-hdr:first-child { margin-top: 0; }
     .res-date-group-count { font-family: 'Noto Sans TC', sans-serif; font-size: 12px; color: var(--dim); letter-spacing: 0; }
+    .res-date-group-caret { display: inline-block; width: 1em; color: var(--dim); font-size: .85em; }
 
     .res-merge-group { border: 1px dashed var(--gold); padding: .7rem .7rem 0; margin-bottom: .9rem; }
     .res-merge-group .res-card { margin-bottom: .7rem; }
@@ -588,11 +589,24 @@ function render() {
   dates.forEach(d => groups[d].sort((a, b) =>
     (a[1].time || '').localeCompare(b[1].time || '') || (a[1].createdAt || '').localeCompare(b[1].createdAt || '')));
 
-  list.innerHTML = dates.map(d => `
-    <div class="res-date-group-hdr">${esc(formatDateLabel(d))}<span class="res-date-group-count">${groups[d].length} 筆</span></div>
-    ${renderMergedCards(groups[d])}
-  `).join('');
+  list.innerHTML = dates.map(d => {
+    const isPast = !!d && d < today;
+    const expanded = !isPast || expandedPastDates.has(d);
+    return `
+    <div class="res-date-group-hdr${isPast ? ' collapsible' : ''}"${isPast ? ` onclick="toggleDateGroup('${d}')"` : ''}>
+      <span>${isPast ? `<span class="res-date-group-caret">${expanded ? '▾' : '▸'}</span>` : ''}${esc(formatDateLabel(d))}</span>
+      <span class="res-date-group-count">${groups[d].length} 筆</span>
+    </div>
+    ${expanded ? renderMergedCards(groups[d]) : ''}
+  `;
+  }).join('');
   updateNoteArrows();
+}
+
+let expandedPastDates = new Set();
+function toggleDateGroup(d) {
+  if (expandedPastDates.has(d)) expandedPastDates.delete(d); else expandedPastDates.add(d);
+  render();
 }
 
 function sameVisitor(a, b) { return sanitizeKey(a.gameName) + '_' + a.server === sanitizeKey(b.gameName) + '_' + b.server; }
@@ -844,6 +858,7 @@ Object.assign(window, {
   editChangeSeatCount, editChangePhotoExtra, editTogglePhotoSig, editSetDate, editSetTime, editSetRP,
   editSetRpNote, editSetGameName, editSetServer, editSetContact, editSetNotes,
   editSetCompanionName, editSetCompanionServer, saveEdit, copyField, toggleAllNotes, toggleScreenshotMode,
+  toggleDateGroup,
 });
 </script>
 </body>
