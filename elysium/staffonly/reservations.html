@@ -656,21 +656,6 @@ function isAdjacentSlot(t1, t2) {
   return i1 >= 0 && i2 - i1 === 1;
 }
 
-// 併單的動作要整組連動：標記已通知/已確認/缺席/取消其中一筆時，同一組（同日、連續時段、同會眾、同使徒）其他筆也一起變更，
-// 這樣併單的幾筆就不會因為各自單獨操作而被拆到不同狀態分類。
-function getMergeSiblings(id) {
-  const r = reservations[id];
-  if (!r) return [id];
-  const rows = Object.entries(reservations)
-    .filter(([, x]) => x.date === r.date)
-    .sort((a, b) =>
-      (timeSlotIndex(a[1].time) - timeSlotIndex(b[1].time))
-      || (a[1].createdAt || '').localeCompare(b[1].createdAt || '')
-      || (apostleOrder(a[1].apostle) - apostleOrder(b[1].apostle)));
-  const unit = buildUnits(rows).find(u => u.some(([uid]) => uid === id));
-  return unit ? unit.map(([uid]) => uid) : [id];
-}
-
 function buildUnits(rows) {
   const out = [];
   let i = 0;
@@ -768,16 +753,11 @@ function updateNoteArrows() {
 }
 
 async function markCompleted(id) {
-  const ids = getMergeSiblings(id);
-  const updates = {};
-  ids.forEach(i => {
-    updates[`reservations/${i}/status`] = 'completed';
-    updates[`reservations/${i}/updatedAt`] = new Date().toISOString();
-    updates[`reservations/${i}/updatedBy`] = currentUser.displayName;
+  await update(dbRef(db, 'reservations/' + id), {
+    status: 'completed', updatedAt: new Date().toISOString(), updatedBy: currentUser.displayName,
   });
-  await update(dbRef(db), updates);
-  for (const i of ids) await syncVisit(i);
-  showToast(ids.length > 1 ? `已標記確認（併單共 ${ids.length} 筆）` : '已標記確認');
+  await syncVisit(id);
+  showToast('已標記確認');
 }
 
 async function syncVisit(id) {
@@ -836,14 +816,9 @@ async function toggleNotified(id) {
   const r = reservations[id];
   if (!r) return;
   const next = !r.notified;
-  const ids = getMergeSiblings(id);
-  const updates = {};
-  ids.forEach(i => {
-    updates[`reservations/${i}/notified`] = next;
-    updates[`reservations/${i}/updatedAt`] = new Date().toISOString();
-    updates[`reservations/${i}/updatedBy`] = currentUser.displayName;
+  await update(dbRef(db, 'reservations/' + id), {
+    notified: next, updatedAt: new Date().toISOString(), updatedBy: currentUser.displayName,
   });
-  await update(dbRef(db), updates);
   showToast(next ? '已標記通知' : '已取消通知標記');
 }
 
@@ -851,20 +826,15 @@ async function toggleNoShow(id) {
   const r = reservations[id];
   if (!r) return;
   const next = !r.noShow;
-  const ids = getMergeSiblings(id);
   if (next) {
-    if (!confirm('確定標記為缺席？這會移除已累計的到訪紀錄與點數。' + (ids.length > 1 ? `（併單共 ${ids.length} 筆會一起標記）` : ''))) return;
-    for (const i of ids) await revertVisit(i);
+    if (!confirm('確定標記為缺席？這會移除已累計的到訪紀錄與點數。')) return;
+    await revertVisit(id);
   } else {
-    for (const i of ids) await syncVisit(i);
+    await syncVisit(id);
   }
-  const updates = {};
-  ids.forEach(i => {
-    updates[`reservations/${i}/noShow`] = next;
-    updates[`reservations/${i}/updatedAt`] = new Date().toISOString();
-    updates[`reservations/${i}/updatedBy`] = currentUser.displayName;
+  await update(dbRef(db, 'reservations/' + id), {
+    noShow: next, updatedAt: new Date().toISOString(), updatedBy: currentUser.displayName,
   });
-  await update(dbRef(db), updates);
   showToast(next ? '已標記缺席' : '已取消缺席標記');
 }
 
@@ -882,21 +852,15 @@ async function revertVisit(id) {
 async function cancelReservation(id) {
   const r = reservations[id];
   if (!r) return;
-  const ids = getMergeSiblings(id);
-  const msg = ids.length > 1
-    ? `確定取消 ${r.date} 這組併單（共 ${ids.length} 筆）？`
-    : `確定取消 ${r.date} ${r.time} 的預約？`;
-  if (!confirm(msg)) return;
-  const updates = {};
-  ids.forEach(i => {
-    const ri = reservations[i];
-    updates[`reservations/${i}/status`] = 'cancelled';
-    updates[`reservations/${i}/updatedAt`] = new Date().toISOString();
-    updates[`reservations/${i}/updatedBy`] = currentUser.displayName;
-    if (ri.apostle && ri.apostle !== 'none') {
-      updates[`bookedSlots/${ri.date}/${sKey(ri.time)}/${ri.apostle}`] = null;
-    }
-  });
+  if (!confirm(`確定取消 ${r.date} ${r.time} 的預約？`)) return;
+  const updates = {
+    [`reservations/${id}/status`]:    'cancelled',
+    [`reservations/${id}/updatedAt`]: new Date().toISOString(),
+    [`reservations/${id}/updatedBy`]: currentUser.displayName,
+  };
+  if (r.apostle && r.apostle !== 'none') {
+    updates[`bookedSlots/${r.date}/${sKey(r.time)}/${r.apostle}`] = null;
+  }
   await update(dbRef(db), updates);
   showToast('已取消，時段已釋放');
 }
