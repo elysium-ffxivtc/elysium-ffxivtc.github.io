@@ -1262,7 +1262,8 @@
       renderSidebar();
       fetchApostles();
       applyUserMode();
-      checkAutoPilgrim();
+      /* ponytail: 使用者要求暫時停用凌晨 2 點自動轉 pilgrim 的機制（還在整理流程，不希望候位中的客人被自動搬走），
+         先不呼叫 checkAutoPilgrim()，函式本身留著，之後要恢復就把這行跟下面 setInterval 打開 */
       if (currentNav === 'customer' && !activeId) showBoardPage();
     }
 
@@ -1287,10 +1288,11 @@
       if (changed) { save('pos_visits', visits); renderSidebar(); if (activeId) showProfile(activeId); }
     }
 
-    setInterval(() => {
-      const h = new Date().getHours();
-      if (h === 2) checkAutoPilgrim();
-    }, 60000);
+    // ponytail: 跟上面 tryInit() 的呼叫一起暫停，先不要每分鐘檢查觸發
+    // setInterval(() => {
+    //   const h = new Date().getHours();
+    //   if (h === 2) checkAutoPilgrim();
+    // }, 60000);
 
     function fbRefresh() {
       applyUserMode();
@@ -3183,7 +3185,7 @@
       document.getElementById('order-peek-list').innerHTML = orders.length ? orders.map((o, i) => `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--border)">
           <input type="checkbox" class="pos-check" id="order-peek-${i}" ${o.served?'checked':''} onchange="toggleOrderServed(${i})">
-          <label class="pos-check-lbl" for="order-peek-${i}" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.name)}${o.forName?`（${esc(o.forName)}）`:''} × ${o.qty}${o.served?' ・已送餐':''}</label>
+          <label class="pos-check-lbl" for="order-peek-${i}" style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.name)}${o.forName?`（${esc(o.forName)}）`:''} × ${o.qty}${o.served?' ・已送餐':''}</label>
           <span style="font-size:13px;color:var(--dim);white-space:nowrap;flex-shrink:0">${(o.price*o.qty).toLocaleString()} Gil</span>
           <button class="vcard-cancel" title="取消這項餐點" onclick="removeOrderItem(${i})">✕</button>
         </div>`).join('') : `<div style="font-size:13px;color:var(--dim)">尚無點餐紀錄</div>`;
