@@ -1450,13 +1450,14 @@
     // 兩個預約場次分別顯示，因為客人可能訂了其中一個場次，另一個場次其實還是空的。
     function shiftFineSlots(shiftKey) { return [shiftKey, shiftKey.slice(0,2) + '30']; }
     const APOSTLE_STATUS_NAMES = ['切斯特','末涼','秋明菊','伊茲米','安怛','安石','尼克席恩','咕嚕小貓'];
+    const SHIFT_ORDER = ['2200','2300','0000']; // 營業日順序：22:00→23:00→00:00（字串排序會把 0000 排到最前面，不能直接 sort()）
     function toggleManualBlock(uid, fineSlot) {
       const today = getBusinessDate();
       const isBlocked = !!manualBlocksToday[fineSlot]?.[uid];
       db.ref('manualBlocks/' + today + '/' + fineSlot + '/' + uid).set(isBlocked ? null : true);
     }
     function renderApostleStatus() {
-      const shiftKeys = Object.keys(publicShiftsToday).sort();
+      const shiftKeys = Object.keys(publicShiftsToday).sort((a, b) => SHIFT_ORDER.indexOf(a) - SHIFT_ORDER.indexOf(b));
       if (!shiftKeys.length) return '';
       const rows = shiftKeys.flatMap(shift => {
         const uids = Object.keys(publicShiftsToday[shift] || {})
