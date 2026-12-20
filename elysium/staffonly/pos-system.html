@@ -4259,7 +4259,7 @@
 
       const photoHouseCut = totPhotos * 80000 + totPhotoSig + totExtraSig;
 
-      const numPilgrimsEff  = PILGRIMS.length ? (_selectedPilgrims.length || PILGRIMS.length) : _numPilgrims;
+      const numPilgrimsEff  = (_selectedPilgrims.length || PILGRIMS.length) ? (_selectedPilgrims.length || PILGRIMS.length) : _numPilgrims;
       const numApostlesEff  = names.filter(n => n !== '（未指定）').length || 1;
       const entryApostlePool = Math.floor(totWreath * 0.1);
       const wCutPerApostle = totWreath > 0 ? Math.floor(entryApostlePool / numApostlesEff) : 0;
@@ -4318,8 +4318,9 @@
             `</div>`
           : '';
       }).filter(Boolean).join('');
-      // 引路人個人薪酬明細
-      const _pilgrimBlockList = PILGRIMS.length ? (_selectedPilgrims.length ? _selectedPilgrims : PILGRIMS.map(g => g.name)) : [];
+      // 引路人個人薪酬明細：優先用今天實際排班的引路人（_selectedPilgrims，來自 schedules 節點），
+      // 不依賴人員管理手動維護的 PILGRIMS 名單是否還有資料，兩者是各自獨立的用途
+      const _pilgrimBlockList = _selectedPilgrims.length ? _selectedPilgrims : (PILGRIMS.length ? PILGRIMS.map(g => g.name) : []);
       let pilgrimWageTotal = 0;
       const pilgrimSettleBlocks = _pilgrimBlockList.length ? _pilgrimBlockList.map(name => {
         const a = aMap[name] || { photos: 0, photoExtras: 0 };
