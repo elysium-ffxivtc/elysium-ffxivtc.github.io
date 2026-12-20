@@ -2673,17 +2673,17 @@
     }
 
     // ────────────────────────────────────────────────────────────
-    //  營運台（候位中／待分配使徒／接待中／已完成）
+    //  營運台（候位中／待分配／接待中／已完成）
     // ────────────────────────────────────────────────────────────
     function boardSvcName(sid) { return SERVICES.find(s => s.id === sid)?.name || sid; }
     function boardPills(v) {
-      let html = `<span class="vpill">${v.type === 'walkin' ? '現場' : '預約'}</span>`;
+      let html = `<span class="vpill${v.type === 'walkin' ? '' : ' spec'}">${v.type === 'walkin' ? '現場' : '預約'}</span>`;
       (v.services || []).forEach(sid => {
         if (sid.startsWith('wreath')) return;
         html += `<span class="vpill">${esc(boardSvcName(sid))}</span>`;
       });
       if (v.mode === 'nomen') {
-        html += v.apostleType === 'specified' ? `<span class="vpill spec">指定</span>` : `<span class="vpill unspec">不指定</span>`;
+        html += v.apostleType === 'specified' ? `<span class="vpill">指定</span>` : `<span class="vpill unspec">不指定</span>`;
       }
       return html;
     }
@@ -2749,6 +2749,7 @@
     setInterval(() => { if (currentNav === 'customer' && !activeId) showBoardPage(); }, 20000);
 
     function boardGroupBtn(v) {
+      if (v.mode === 'nomen') return ''; // 有指名服務的已經是獨立的 1 對 1 接待，不需要同行分組
       return `<button class="btn btn-outline btn-sm" onclick="openGroupPicker('${v.id}')" title="標記同行到訪">${v.groupId ? '改同行' : '＋同行'}</button>`;
     }
     let _groupPickVisitId = null;
@@ -2793,18 +2794,24 @@
       const today = getBusinessDate();
       const tv = visits.filter(v => v.date === today);
       const queue = tv.filter(v => v.mode === 'checkin');
-      // 待分配使徒：不指定還沒選人的，或者（來自預約匯入）已經指定使徒但還沒真的開始服務的，都先停在這裡
+      // 待分配：不指定還沒選人的，或者（來自預約匯入）已經指定使徒但還沒真的開始服務的，都先停在這裡
       const pending = tv.filter(v => v.mode === 'nomen' && !v.startedAt && !v.completedAt);
       const rest = tv.filter(v => v.mode !== 'checkin' && !pending.includes(v));
       const serving = rest.filter(v => v.apostleName && v.startedAt && !v.completedAt);
       const done = rest.filter(v => !serving.includes(v));
 
+      // 訂單一律依場次時間排序，最早的在最上面（場次橫跨午夜，不能直接字串排序）
+      const timeIdx = t => { const i = BOOKED_TIMES.indexOf(t); return i < 0 ? 999 : i; };
+      const byTime = (a, b) => timeIdx(a.time) - timeIdx(b.time);
+      queue.sort(byTime); pending.sort(byTime); serving.sort(byTime); done.sort(byTime);
+
       const custName = id => esc(customers.find(c => c.id === id)?.name || '—');
+      const custServer = id => esc(customers.find(c => c.id === id)?.server || '');
 
       const renderQueue = list => !list.length ? `<div class="bcol-empty">目前沒有項目</div>` : list.map(v => `
         <div class="vcard"${boardVcardAttrs(v)}>
           <div class="vcard-top">
-            <div><span class="vcard-name">${custName(v.customerId)}</span></div>
+            <div><span class="vcard-name">${custName(v.customerId)}</span><span class="vcard-server">@${custServer(v.customerId)}</span></div>
             <div style="display:flex;align-items:center"><span class="vcard-time">${esc(v.time)}</span>
               <button class="vcard-cancel" title="取消" onclick="deleteVisit('${v.id}','${v.customerId}')">✕</button>
             </div>
@@ -2824,7 +2831,7 @@
       const renderPending = list => !list.length ? `<div class="bcol-empty">目前沒有項目</div>` : list.map(v => `
         <div class="vcard"${boardVcardAttrs(v)}>
           <div class="vcard-top">
-            <div><span class="vcard-name">${custName(v.customerId)}</span></div>
+            <div><span class="vcard-name">${custName(v.customerId)}</span><span class="vcard-server">@${custServer(v.customerId)}</span></div>
             <div style="display:flex;align-items:center"><span class="vcard-time">${esc(v.time)}</span>
               <button class="vcard-cancel" title="取消" onclick="deleteVisit('${v.id}','${v.customerId}')">✕</button>
             </div>
@@ -2843,11 +2850,15 @@
         </div>`).join('');
 
       const orderPeekLink = id => `<div class="vcard-need-txt" style="color:var(--dim);cursor:url('../image/arr-cursors/arr-small-link.cur'),pointer;text-decoration:underline;text-underline-offset:2px" onclick="openOrderPeek('${id}')">餐點明細</div>`;
+      const tipBtn = v => `<button class="btn btn-outline btn-sm" onclick="openAddTipModal('${v.id}','${v.customerId}')">＋ 打賞</button>`;
+      const overtimeBtn = v => (v.date === today && isNomenRecord(v) &&
+          !visits.some(x => x.customerId === v.customerId && x.date === today && x.id !== v.id && isNomenRecord(x) && (x.time||'') > (v.time||'')))
+        ? `<button class="btn btn-outline btn-sm" onclick="addOvertime('${v.id}')">加時</button>` : '';
 
       const renderServing = list => !list.length ? `<div class="bcol-empty">目前沒有項目</div>` : list.map(v => `
         <div class="vcard"${boardVcardAttrs(v)}>
           <div class="vcard-top">
-            <div><span class="vcard-name">${custName(v.customerId)}</span></div>
+            <div><span class="vcard-name">${custName(v.customerId)}</span><span class="vcard-server">@${custServer(v.customerId)}</span></div>
             <div style="display:flex;align-items:center"><span class="vcard-time">${esc(v.time)}</span>
               <button class="vcard-cancel" title="取消" onclick="deleteVisit('${v.id}','${v.customerId}')">✕</button>
             </div>
@@ -2865,14 +2876,18 @@
           </div>
           <div class="vcard-foot" style="margin-top:.5rem;flex-wrap:wrap;gap:.4rem">
             ${orderPeekLink(v.id)}
-            <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
+            <div style="display:flex;gap:.4rem">
+              ${overtimeBtn(v)}
+              ${tipBtn(v)}
+              <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
+            </div>
           </div>
         </div>`).join('');
 
       const renderDone = list => !list.length ? `<div class="bcol-empty">目前沒有項目</div>` : list.map(v => `
         <div class="vcard"${boardVcardAttrs(v)}>
           <div class="vcard-top">
-            <div><span class="vcard-name">${custName(v.customerId)}</span></div>
+            <div><span class="vcard-name">${custName(v.customerId)}</span><span class="vcard-server">@${custServer(v.customerId)}</span></div>
             <span class="vcard-time">${esc(v.time)}</span>
           </div>
           <div class="vcard-pills">${boardPills(v)}</div>
@@ -2887,7 +2902,10 @@
           </div>
           ${v.mode !== 'checkin' ? `<div class="vcard-foot" style="margin-top:.5rem;flex-wrap:wrap;gap:.4rem">
             ${orderPeekLink(v.id)}
-            <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
+            <div style="display:flex;gap:.4rem">
+              ${tipBtn(v)}
+              <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
+            </div>
           </div>` : ''}
         </div>`).join('');
 
@@ -2902,7 +2920,7 @@
           </div>
           <div class="board-stats">
             <div class="board-stat-tile"><div class="board-stat-val">${tv.length}</div><div class="board-stat-lbl">今日到訪</div></div>
-            <div class="board-stat-tile alert"><div class="board-stat-val">${pending.length}</div><div class="board-stat-lbl">待分配使徒</div></div>
+            <div class="board-stat-tile alert"><div class="board-stat-val">${pending.length}</div><div class="board-stat-lbl">待分配</div></div>
           </div>
           <div class="board">
             <div class="bcol queue">
@@ -2910,7 +2928,7 @@
               <div class="bcol-body">${renderQueue(queue)}</div>
             </div>
             <div class="bcol need">
-              <div class="bcol-hdr"><div class="bcol-title"><span class="bcol-dot"></span>待分配使徒</div><div class="bcol-count">${pending.length}</div></div>
+              <div class="bcol-hdr"><div class="bcol-title"><span class="bcol-dot"></span>待分配</div><div class="bcol-count">${pending.length}</div></div>
               <div class="bcol-body">${renderPending(pending)}</div>
             </div>
             <div class="bcol serve">
