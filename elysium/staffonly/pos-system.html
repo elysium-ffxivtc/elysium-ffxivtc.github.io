@@ -2834,8 +2834,8 @@
             <div style="display:flex;gap:.3rem">
               ${boardGroupBtn(v)}
               ${(v.mode === 'nomen' && !v.apostleName)
-                ? `<button class="btn btn-gold btn-sm" onclick="openAssignApostle('${v.id}')">指定使徒</button>`
-                : `<button class="btn btn-gold btn-sm" onclick="startVisitService('${v.id}')">開始服務</button>`}
+                ? `<button class="btn-assign" onclick="openAssignApostle('${v.id}')">指定使徒</button>`
+                : `<button class="btn-assign" onclick="startVisitService('${v.id}')">開始服務</button>`}
             </div>
           </div>
         </div>`).join('');
