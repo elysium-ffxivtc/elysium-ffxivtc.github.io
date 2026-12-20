@@ -841,7 +841,7 @@
 
   <!-- 餐點明細 Modal -->
   <div class="modal-overlay" id="modal-order-peek" onclick="if(event.target===this)closeOrderPeek()">
-    <div class="modal-box" style="max-width:340px">
+    <div class="modal-box" style="max-width:520px">
       <div class="modal-title">餐點明細</div>
       <div style="font-size:13px;color:var(--dim);margin-bottom:1rem" id="order-peek-sub"></div>
       <div class="pos-card-title" style="margin-bottom:.5rem">服務項目</div>
@@ -1404,6 +1404,7 @@
         || (v.type === 'booked' && !['dining','checkin','pilgrim'].includes(v.mode));
     }
     function isEditableVisit(v) {
+      if (v.completedAt) return false;
       const _NS = ['nomen30','photo','photo_sig'];
       const m = v.mode || ((v.services||[]).some(s=>_NS.includes(s)) ? 'nomen' : 'dining');
       if (!(m === 'nomen' || m === 'dining' || m === 'single')) return false;
@@ -2720,7 +2721,9 @@
       const abs = Math.abs(remain);
       const mins = Math.floor(abs / 60000);
       const secs = Math.floor((abs % 60000) / 1000);
-      const txt = (over ? '已超時 ' : '剩餘 ') + mins + ':' + String(secs).padStart(2, '0');
+      const endClock = new Date(v.startedAt + NOMEN_DURATION_MS);
+      const endStr = pad(endClock.getHours()) + ':' + pad(endClock.getMinutes());
+      const txt = (over ? '已超時 ' : '剩餘 ') + mins + ':' + String(secs).padStart(2, '0') + `（預計 ${endStr} 結束）`;
       const barColor = over ? 'var(--red)' : (pct < 30 ? '#a8703a' : 'var(--blue)');
       return `<div style="margin:.4rem 0">
         <div style="background:var(--bg);height:4px;border-radius:2px;overflow:hidden">
@@ -2810,12 +2813,12 @@
           ${boardGroupBadge(v)}
           <div class="vcard-foot">
             <div class="vcard-need-txt" style="color:var(--dim)">尚未決定服務</div>
-            <div style="display:flex;gap:.3rem">
-              ${boardGroupBtn(v)}
-              <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','nomen')">召引</button>
-              <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','dining')">餐點</button>
-              <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','single')">單點</button>
-            </div>
+          </div>
+          <div class="vcard-foot" style="margin-top:.5rem;flex-wrap:wrap;gap:.3rem">
+            ${boardGroupBtn(v)}
+            <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','nomen')">召引</button>
+            <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','dining')">餐點</button>
+            <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','single')">單點</button>
           </div>
         </div>`).join('');
 
@@ -2870,7 +2873,7 @@
             <div style="display:flex;gap:.4rem">
               ${overtimeBtn(v)}
               ${tipBtn(v)}
-              ${isEditableVisit(v) ? `<button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>` : ''}
+              <button class="btn btn-outline btn-sm" onclick="openOrderPanel('${v.id}')">點餐</button>
             </div>
           </div>
         </div>`).join('');
@@ -2895,7 +2898,6 @@
             ${orderPeekLink(v.id)}
             <div style="display:flex;gap:.4rem">
               ${tipBtn(v)}
-              ${isEditableVisit(v) ? `<button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>` : ''}
             </div>
           </div>` : ''}
         </div>`).join('');
@@ -3019,8 +3021,8 @@
       document.getElementById('order-peek-list').innerHTML = orders.length ? orders.map((o, i) => `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--border)">
           <input type="checkbox" class="pos-check" id="order-peek-${i}" ${o.served?'checked':''} onchange="toggleOrderServed(${i})">
-          <label class="pos-check-lbl" for="order-peek-${i}" style="flex:1">${esc(o.name)}${o.forName?`（${esc(o.forName)}）`:''} × ${o.qty}${o.served?' ・已送餐':''}</label>
-          <span style="font-size:13px;color:var(--dim)">${(o.price*o.qty).toLocaleString()} Gil</span>
+          <label class="pos-check-lbl" for="order-peek-${i}" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.name)}${o.forName?`（${esc(o.forName)}）`:''} × ${o.qty}${o.served?' ・已送餐':''}</label>
+          <span style="font-size:13px;color:var(--dim);white-space:nowrap;flex-shrink:0">${(o.price*o.qty).toLocaleString()} Gil</span>
           <button class="vcard-cancel" title="取消這項餐點" onclick="removeOrderItem(${i})">✕</button>
         </div>`).join('') : `<div style="font-size:13px;color:var(--dim)">尚無點餐紀錄</div>`;
     }
@@ -3041,6 +3043,75 @@
       save('pos_visits', visits);
       renderOrderPeek();
       if (currentNav === 'customer' && !activeId) showBoardPage();
+    }
+
+    // ────────────────────────────────────────────────────────────
+    //  點餐（接待中快速加點，比照草稿：菜單＋隱藏菜單心像殘響，送出後併入 orders，不影響既有送餐狀態）
+    // ────────────────────────────────────────────────────────────
+    let _orderPanelVisitId = null, _orderPanelDraft = [];
+    function openOrderPanel(visitId) {
+      const v = visits.find(x => x.id === visitId);
+      if (!v) return;
+      _orderPanelVisitId = visitId;
+      _orderPanelDraft = [...MENU_ITEMS, ...getSpecialMenu()].map(m => ({ ...m, qty: 0 }));
+      document.body.insertAdjacentHTML('beforeend', `
+        <div class="bpanel-overlay show" id="order-panel-overlay" onclick="if(event.target===this) closeOrderPanel()">
+          <div class="bpanel">
+            <div class="bpanel-hdr"><div class="bpanel-title">點餐</div><button class="bpanel-close" onclick="closeOrderPanel()">✕</button></div>
+            <div>
+              <div class="bstep-lbl"><span class="bstep-num">1</span>菜單餐點</div>
+              <div id="order-panel-menu" style="display:flex;flex-direction:column;gap:.3rem"></div>
+            </div>
+            <div class="bpanel-confirm">
+              <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dim)"><span>點餐小計</span><b id="order-panel-subtotal" style="color:var(--text)">0 Gil</b></div>
+              <button class="btn btn-gold" onclick="confirmOrderPanel()">完成點餐</button>
+            </div>
+          </div>
+        </div>`);
+      renderOrderPanelMenu();
+    }
+    function closeOrderPanel() { document.getElementById('order-panel-overlay')?.remove(); _orderPanelVisitId = null; }
+    function changeOrderPanelQty(i, d) {
+      _orderPanelDraft[i].qty = Math.max(0, _orderPanelDraft[i].qty + d);
+      renderOrderPanelMenu();
+    }
+    function renderOrderPanelMenu() {
+      const row = (m, i) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0">
+          <div style="min-width:0">
+            <div style="font-size:14px">${esc(m.name)}${m.forName ? ` <span style="color:var(--dim);font-size:12px">（${esc(m.forName)}）</span>` : ''}</div>
+            <div style="font-size:12px;color:var(--dim)">${m.price.toLocaleString()} Gil</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:.5rem;flex-shrink:0">
+            <button class="btn btn-outline btn-sm" onclick="changeOrderPanelQty(${i},-1)">－</button>
+            <span style="min-width:1.3em;text-align:center">${m.qty}</span>
+            <button class="btn btn-outline btn-sm" onclick="changeOrderPanelQty(${i},1)">＋</button>
+          </div>
+        </div>`;
+      const indexed = _orderPanelDraft.map((m, i) => ({ m, i }));
+      const regular = indexed.filter(x => !x.m.forName);
+      const special = indexed.filter(x => x.m.forName);
+      document.getElementById('order-panel-menu').innerHTML =
+        regular.map(x => row(x.m, x.i)).join('') +
+        (special.length ? `<div class="bstep-lbl" style="margin-top:.6rem"><span class="bstep-num">2</span>隱藏菜單（心像殘響）</div>` + special.map(x => row(x.m, x.i)).join('') : '');
+      const subtotal = _orderPanelDraft.reduce((s, m) => s + m.price * m.qty, 0);
+      document.getElementById('order-panel-subtotal').textContent = subtotal.toLocaleString() + ' Gil';
+    }
+    function confirmOrderPanel() {
+      const v = visits.find(x => x.id === _orderPanelVisitId);
+      if (!v) return;
+      const newItems = _orderPanelDraft.filter(m => m.qty > 0).map(m => ({
+        name: m.name, price: m.price, qty: m.qty, served: false,
+        ...(m.forName ? { special: true, forName: m.forName, forTag: m.forTag || '' } : {}),
+      }));
+      if (!newItems.length) { closeOrderPanel(); return; }
+      v.orders = [...(v.orders || []), ...newItems];
+      v.ordersTotal = v.orders.reduce((t, o) => t + o.price * (o.qty || 0), 0);
+      v.total = (v.servicesTotal || 0) + v.ordersTotal;
+      save('pos_visits', visits);
+      closeOrderPanel();
+      if (currentNav === 'customer' && !activeId) showBoardPage();
+      else if (currentNav === 'customer' && activeId) showProfile(activeId);
     }
 
     // ────────────────────────────────────────────────────────────
