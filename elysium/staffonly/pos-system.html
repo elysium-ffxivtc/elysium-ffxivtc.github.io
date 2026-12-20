@@ -4281,7 +4281,9 @@
       let houseTotal = Math.floor(totWreath * 0.7) + photoHouseCut + svHouse + totOrdersRegular + specialHouseCut + totHouseOther + entryApostleLeftover + svApostleLeftover;
 
       // 使徒區塊
-      const apostleBlocks = names.filter(n => n !== '（未指定）').map(name => {
+      // 卡片順序比照 apostles.html 配置的人員順序（order 欄位），不是誰今天先被登記到就排前面
+      const staffOrder = name => APOSTLES.find(a => a.name === name)?.order ?? 999;
+      const apostleBlocks = names.filter(n => n !== '（未指定）').sort((a,b) => staffOrder(a)-staffOrder(b)).map(name => {
         const a = aMap[name];
         const wCut  = wCutPerApostle;
         const nCut  = a.nomen;
@@ -4336,7 +4338,7 @@
       }).filter(Boolean).join('');
       // 引路人個人薪酬明細：優先用今天實際排班的引路人（_selectedPilgrims，來自 schedules 節點），
       // 不依賴人員管理手動維護的 PILGRIMS 名單是否還有資料，兩者是各自獨立的用途
-      const _pilgrimBlockList = _selectedPilgrims.length ? _selectedPilgrims : (PILGRIMS.length ? PILGRIMS.map(g => g.name) : []);
+      const _pilgrimBlockList = (_selectedPilgrims.length ? _selectedPilgrims : (PILGRIMS.length ? PILGRIMS.map(g => g.name) : [])).slice().sort((a,b) => staffOrder(a)-staffOrder(b));
       let pilgrimWageTotal = 0;
       const pilgrimSettleBlocks = _pilgrimBlockList.length ? _pilgrimBlockList.map(name => {
         const a = aMap[name] || { photos: 0, photoExtras: 0 };
