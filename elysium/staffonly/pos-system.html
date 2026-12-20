@@ -2872,10 +2872,10 @@
       const idx = boardTodayGroups().indexOf(v.groupId);
       return ` data-group="${v.groupId}" style="--group-color:${BOARD_GROUP_COLORS[idx % BOARD_GROUP_COLORS.length] || 'var(--blue)'}"`;
     }
-    // 顯名儀（nomen30）指名時間：30 分鐘，接待中卡片顯示倒數條，提醒即將結束／已超時
+    // 服務時間：30 分鐘（對齊半小時場次），接待中／座席區卡片都顯示倒數條，提醒即將結束／已超時
     const NOMEN_DURATION_MS = 30 * 60 * 1000;
     function boardCountdown(v) {
-      if (v.mode !== 'nomen' || !v.startedAt) return '';
+      if (!v.startedAt) return '';
       const remain = (v.startedAt + NOMEN_DURATION_MS) - Date.now();
       const over = remain < 0;
       const pct = over ? 100 : Math.max(0, Math.min(100, (remain / NOMEN_DURATION_MS) * 100));
