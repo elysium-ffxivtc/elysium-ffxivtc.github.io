@@ -73,7 +73,7 @@
     /* ── Layout：跟草稿的 .main 一致，置中滿版最大 1240px ── */
     .pos-main { max-width: 1240px; margin: 0 auto; padding: 1.3rem 1.5rem 4rem; display: flex; flex-direction: column; gap: 1.1rem; }
     /* 營運台（候位中/座席區等五欄）專用加寬，離開營運台就移除這個 class 恢復原本寬度 */
-    .pos-main.pos-main-wide { max-width: 1760px; }
+    .pos-main.pos-main-wide { max-width: 1640px; }
 
     .pos-search-wrap { padding: .9rem; border-bottom: 1px solid var(--border); }
     .pos-search-input {
@@ -655,7 +655,7 @@
     .board-stat-tile.alert .board-stat-val { color: #a8703a; }
     .board-stat-lbl { font-size: 12.5px; color: var(--dim); letter-spacing: .04em; margin-top: .2rem; }
 
-    .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; align-items: start; }
+    .board { display: grid; grid-template-columns: repeat(4, 1fr) .65fr; gap: 1rem; align-items: start; }
     @media (max-width: 860px) { .board { grid-template-columns: 1fr; } }
     .bcol { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
     .bcol-hdr { display: flex; align-items: center; justify-content: space-between; padding: 0 .2rem; }
@@ -2826,7 +2826,7 @@
       if (v.mode !== 'nomen' || !v.startedAt) return '';
       const remain = (v.startedAt + NOMEN_DURATION_MS) - Date.now();
       const over = remain < 0;
-      const pct = Math.max(0, Math.min(100, (remain / NOMEN_DURATION_MS) * 100));
+      const pct = over ? 100 : Math.max(0, Math.min(100, (remain / NOMEN_DURATION_MS) * 100));
       const abs = Math.abs(remain);
       const mins = Math.floor(abs / 60000);
       const secs = Math.floor((abs % 60000) / 1000);
