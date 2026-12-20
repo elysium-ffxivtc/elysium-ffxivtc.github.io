@@ -4111,6 +4111,9 @@
       const today = getBusinessDate();
       if (_schedPilgrimsDate === today) return;
       _schedPilgrimsDate = today;
+      // 班表的 role 是排班當下用的身份（有些人身兼經理／使徒又是引路人，排班時可能用別的身份），
+      // 不能只看 role，同時也認 apostles.html 標記 tag=引路人 的人，兩邊符合其一就算
+      const pilgrimTagNames = new Set(APOSTLES.filter(a => a.tag === '引路人').map(a => a.name));
       db.ref('schedules').orderByKey()
         .startAt(today + '_').endAt(today + '_')
         .once('value', snap => {
@@ -4118,7 +4121,7 @@
           snap.forEach(slotSnap => {
             slotSnap.forEach(entrySnap => {
               const e = entrySnap.val();
-              if (e.role === 'pilgrim' && e.displayName) names.add(e.displayName);
+              if (e.displayName && (e.role === 'pilgrim' || pilgrimTagNames.has(e.displayName))) names.add(e.displayName);
             });
           });
           if (names.size > 0) {
@@ -4133,12 +4136,13 @@
       const today = getBusinessDate();
       if (_hoursDate === today) return;
       _hoursDate = today;
+      const pilgrimTagNames = new Set(APOSTLES.filter(a => a.tag === '引路人').map(a => a.name));
       Promise.all(['2200','2300','0000'].map(sk => db.ref('schedules/' + today + '_' + sk).once('value')))
         .then(snaps => {
           const hrs = {};
           snaps.forEach(snap => snap.forEach(entrySnap => {
             const e = entrySnap.val();
-            if (e.role === 'pilgrim' && e.displayName && !e.isLeave) hrs[e.displayName] = (hrs[e.displayName] || 0) + 1;
+            if (e.displayName && (e.role === 'pilgrim' || pilgrimTagNames.has(e.displayName)) && !e.isLeave) hrs[e.displayName] = (hrs[e.displayName] || 0) + 1;
           }));
           _pilgrimHours = hrs;
           showSettlementPage();
@@ -4281,12 +4285,12 @@
         const sub   = wCut + nCut + pCut + exCut + sCut + spCut;
 
         const rows = [
-          totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numApostlesEff}）<span style="color:var(--dim);font-size:11px;display:block">現場 ${wreathWalkinCount} 位 ${wreathWalkinTotal.toLocaleString()}／預約 ${wreathBookedCount} 位 ${wreathBookedTotal.toLocaleString()}</span></span><span class="settle-row-base">${Math.floor(totWreath*0.1).toLocaleString()}</span><span class="settle-row-rate">÷ ${numApostlesEff}</span><span class="settle-row-cut">${wCut.toLocaleString()}</span></div>` : '',
+          totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numApostlesEff}）</span><span class="settle-row-base">${Math.floor(totWreath*0.1).toLocaleString()}</span><span class="settle-row-rate">÷ ${numApostlesEff}</span><span class="settle-row-cut">${wCut.toLocaleString()}</span></div>` : '',
           a.nomen       ? `<div class="settle-row"><span class="settle-row-lbl">指名費（顯名儀）</span><span class="settle-row-base">${a.nomen.toLocaleString()}</span><span class="settle-row-rate">× 100%</span><span class="settle-row-cut">${nCut.toLocaleString()}</span></div>` : '',
           a.photos      ? `<div class="settle-row"><span class="settle-row-lbl">交名留影</span><span class="settle-row-base">${a.photos} 張</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${pCut.toLocaleString()}</span></div>` : '',
           a.photoExtras ? `<div class="settle-row"><span class="settle-row-lbl">多人合照</span><span class="settle-row-base">${a.photoExtras} 人</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${exCut.toLocaleString()}</span></div>` : '',
           svTotal       ? `<div class="settle-row"><span class="settle-row-lbl">紀念品分潤（÷ ${numA} 人）</span><span class="settle-row-base">${svPool.toLocaleString()}</span><span class="settle-row-rate">÷ ${numA}</span><span class="settle-row-cut">${sCut.toLocaleString()}</span></div>` : '',
-          sp            ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響${sp.tag?'（'+esc(sp.tag)+'）':''}</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
+          sp            ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
         ].filter(Boolean).join('');
 
         return `<div class="settle-block">
@@ -4339,11 +4343,11 @@
         const sub   = wreathShare + svShare + pCut + exCut + spCut + wageCut;
         const rows = [
           `<div class="settle-row"><span class="settle-row-lbl">固定時薪</span><span class="settle-row-base"><input id="settle-pilgrim-hr-${encodeURIComponent(name)}" class="settle-input" type="text" inputmode="decimal" value="${esc(String(rawHours))}" style="width:56px" oninput="_onSettleInput('settle-pilgrim-hr-${encodeURIComponent(name)}',this.value)"> 小時</span><span class="settle-row-rate">× ${PILGRIM_HOURLY_WAGE.toLocaleString()}</span><span class="settle-row-cut">${wageCut.toLocaleString()}</span></div>`,
-          totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numPilgrimsEff}）<span style="color:var(--dim);font-size:11px;display:block">現場 ${wreathWalkinCount} 位 ${wreathWalkinTotal.toLocaleString()}／預約 ${wreathBookedCount} 位 ${wreathBookedTotal.toLocaleString()}</span></span><span class="settle-row-base">${Math.floor(totWreath*0.2).toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${wreathShare.toLocaleString()}</span></div>` : '',
+          totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${Math.floor(totWreath*0.2).toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${wreathShare.toLocaleString()}</span></div>` : '',
           svPilgrim   ? `<div class="settle-row"><span class="settle-row-lbl">紀念品分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${svPilgrim.toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${svShare.toLocaleString()}</span></div>` : '',
           pCut      ? `<div class="settle-row"><span class="settle-row-lbl">交名留影</span><span class="settle-row-base">${a.photos} 張</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${pCut.toLocaleString()}</span></div>` : '',
           exCut     ? `<div class="settle-row"><span class="settle-row-lbl">多人合照</span><span class="settle-row-base">${a.photoExtras} 人</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${exCut.toLocaleString()}</span></div>` : '',
-          sp        ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響${sp.tag?'（'+esc(sp.tag)+'）':''}</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
+          sp        ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
         ].filter(Boolean).join('');
         return `<div class="settle-block">
           <div class="settle-block-hdr">
