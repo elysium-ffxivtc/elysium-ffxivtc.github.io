@@ -4200,17 +4200,25 @@
 
       // 匯總
       let totNomen = 0, totPhotos = 0, totPhotoExtras = 0, totPhotoSig = 0, totOrders = 0, totHouseOther = 0;
-      // 花環從所有來訪加總（不依使徒歸屬），同時分開算現場／預約各幾位、各多少錢
+      // 花環從所有來訪加總（不依使徒歸屬），同時分開算現場／預約各幾位、各多少錢；
+      // 入場費是看「來客」算的，同一天同一位客人就算訂了好幾個場次，也只收一次入場費
       let totWreath = 0;
       let wreathWalkinCount = 0, wreathWalkinTotal = 0, wreathBookedCount = 0, wreathBookedTotal = 0;
-      tv.forEach(v => (v.services||[]).forEach(sid => {
-        if (sid === 'wreath_booked' || sid === 'wreath_walkin') {
-          const svc = SERVICES.find(s => s.id === sid); if (!svc) return;
-          totWreath += svc.price;
-          if (sid === 'wreath_walkin') { wreathWalkinCount++; wreathWalkinTotal += svc.price; }
-          else                         { wreathBookedCount++; wreathBookedTotal += svc.price; }
-        }
-      }));
+      const wreathCharged = new Set();
+      tv.forEach(v => {
+        if (wreathCharged.has(v.customerId)) return;
+        let charged = false;
+        (v.services||[]).forEach(sid => {
+          if (sid === 'wreath_booked' || sid === 'wreath_walkin') {
+            const svc = SERVICES.find(s => s.id === sid); if (!svc) return;
+            totWreath += svc.price;
+            if (sid === 'wreath_walkin') { wreathWalkinCount++; wreathWalkinTotal += svc.price; }
+            else                         { wreathBookedCount++; wreathBookedTotal += svc.price; }
+            charged = true;
+          }
+        });
+        if (charged) wreathCharged.add(v.customerId);
+      });
       names.forEach(n => {
         totNomen       += aMap[n].nomen;
         totPhotos      += aMap[n].photos;
