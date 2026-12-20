@@ -1445,29 +1445,37 @@
     }
 
     // ── 使徒即時狀態（標記暫時不能接客，不是真的預約，給預約頁判斷可不可以被指定）──
-    function toggleManualBlock(uid, slotKey) {
+    // publicShifts 的 key 是排班用的整點（22:00/23:00/00:00），但 bookedSlots／manualBlocks
+    // 是以預約頁的半小時場次記錄（registry.html 的 staffSlotOf：23:30 的班算在 23:00 那班裡），
+    // 所以一個排班整點要同時對到「整點」跟「半點」兩個預約場次 key，不能只比對同一個 key。
+    function shiftFineSlots(shiftKey) { return [shiftKey, shiftKey.slice(0,2) + '30']; }
+    const APOSTLE_STATUS_NAMES = ['切斯特','末涼','秋明菊','伊茲米','安怛','安石','尼克席恩','咕嚕小貓'];
+    function toggleManualBlock(uid, shiftKey) {
       const today = getBusinessDate();
-      const isBlocked = !!manualBlocksToday[slotKey]?.[uid];
-      db.ref('manualBlocks/' + today + '/' + slotKey + '/' + uid).set(isBlocked ? null : true);
+      const fineSlots = shiftFineSlots(shiftKey);
+      const isBlocked = fineSlots.some(fs => !!manualBlocksToday[fs]?.[uid]);
+      fineSlots.forEach(fs => db.ref('manualBlocks/' + today + '/' + fs + '/' + uid).set(isBlocked ? null : true));
     }
     function renderApostleStatus() {
       const slotKeys = Object.keys(publicShiftsToday).sort();
       if (!slotKeys.length) return '';
-      const rows = slotKeys.map(slot => {
-        const uids = Object.keys(publicShiftsToday[slot] || {});
+      const rows = slotKeys.map(shift => {
+        const uids = Object.keys(publicShiftsToday[shift] || {})
+          .filter(uid => APOSTLE_STATUS_NAMES.includes(APOSTLES.find(a => a.uid === uid)?.name));
         if (!uids.length) return '';
+        const fineSlots = shiftFineSlots(shift);
         const chips = uids.map(uid => {
           const a = APOSTLES.find(x => x.uid === uid);
           const name = a ? a.name : uid;
-          const booked = !!bookedSlotsToday[slot]?.[uid];
-          const blocked = !!manualBlocksToday[slot]?.[uid];
+          const booked = fineSlots.some(fs => !!bookedSlotsToday[fs]?.[uid]);
+          const blocked = fineSlots.some(fs => !!manualBlocksToday[fs]?.[uid]);
           const label = booked ? '已預約' : blocked ? '忙碌中' : '空班';
-          return `<button class="chip${blocked?' blocked':''}" ${booked ? 'disabled' : `onclick="toggleManualBlock('${uid}','${slot}')"`}>
+          return `<button class="chip${blocked?' blocked':''}" ${booked ? 'disabled' : `onclick="toggleManualBlock('${uid}','${shift}')"`}>
             <span class="chip-dot"></span>${esc(name)}<span style="color:var(--dim);font-size:11px">・${label}</span>
           </button>`;
         }).join('');
         return `<div style="margin-bottom:.6rem">
-          <div class="member-sub" style="margin-bottom:.3rem">${slot.slice(0,2)}:${slot.slice(2)}</div>
+          <div class="member-sub" style="margin-bottom:.3rem">${shift.slice(0,2)}:${shift.slice(2)} 班</div>
           <div class="apostle-chips">${chips}</div>
         </div>`;
       }).join('');
