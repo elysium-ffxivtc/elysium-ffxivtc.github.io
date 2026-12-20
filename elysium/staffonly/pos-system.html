@@ -3368,8 +3368,7 @@
       const row = (m, i) => `
         <div class="member-row" style="cursor:default">
           <div>
-            <div class="member-name">${esc(m.name)}${m.forName ? ` <span class="promo-sub" style="display:inline">（${esc(m.forName)}）</span>` : ''}</div>
-            <div class="member-sub">${m.price.toLocaleString()} Gil</div>
+            <div class="member-name">${esc(m.name)}${m.sub ? `（${esc(m.sub)}）` : ''}${m.forName ? ` <span class="promo-sub" style="display:inline">（${esc(m.forName)}）</span>` : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:.6rem">
             <button class="btn" style="padding:.25rem .6rem" onclick="changeOrderPanelQty(${i},-1)">－</button>
@@ -3381,8 +3380,8 @@
       const regular = indexed.filter(x => !x.m.forName);
       const special = indexed.filter(x => x.m.forName);
       document.getElementById('order-panel-menu').innerHTML =
-        `<div class="info-section-title">一般餐點</div>` + regular.map(x => row(x.m, x.i)).join('') +
-        `<div class="info-section-title" style="margin-top:.5rem">隱藏菜單（心像殘響）</div>` + special.map(x => row(x.m, x.i)).join('');
+        `<div class="info-section-title">一般餐點<span style="color:var(--gold);margin-left:.5rem">${MENU_ITEMS[0].price.toLocaleString()} Gil</span></div>` + regular.map(x => row(x.m, x.i)).join('') +
+        `<div class="info-section-title" style="margin-top:.5rem">心像殘響<span style="color:var(--gold);margin-left:.5rem">${SPECIAL_PRICE.toLocaleString()} Gil</span></div>` + special.map(x => row(x.m, x.i)).join('');
       const v = visits.find(x => x.id === _orderPanelVisitId);
       const nomenName = v?.apostleName || _orderPanelSvc.nomenApostle;
       const menuSubtotal = _orderPanelDraft.reduce((s, m) => s + m.price * m.qty, 0);
