@@ -1393,12 +1393,13 @@
     function openAddTipModal(visitId, custId) {
       _tipVisitId = visitId; _tipCustId = custId; tipDraft = { to: null };
       document.getElementById('tip-amount').value = '';
-      const v = visits.find(x => x.id === visitId);
       const staff = photoStaff();
-      const targets = v?.apostleName ? [{ name: v.apostleName }, ...staff.filter(a => a.name !== v.apostleName)] : staff;
-      document.getElementById('tip-chips').innerHTML = targets.map(a => `
-        <button class="chip" onclick="pickTipTarget('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}</button>
-      `).join('');
+      const chip = a => `<button class="chip" onclick="pickTipTarget('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}</button>`;
+      const apostleGroup = staff.filter(a => a.tag !== '引路人');
+      const pilgrimGroup = staff.filter(a => a.tag === '引路人');
+      document.getElementById('tip-chips').innerHTML =
+        `<div class="info-section-title" style="width:100%">使徒</div>` + apostleGroup.map(chip).join('') +
+        (pilgrimGroup.length ? `<div class="info-section-title" style="width:100%;margin-top:.3rem">引路人</div>` + pilgrimGroup.map(chip).join('') : '');
       updateTipConfirm();
       document.getElementById('tip-overlay').classList.add('show');
     }
