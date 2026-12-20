@@ -2793,7 +2793,8 @@
       const today = getBusinessDate();
       const tv = visits.filter(v => v.date === today);
       const queue = tv.filter(v => v.mode === 'checkin');
-      const pending = tv.filter(v => v.mode === 'nomen' && v.apostleType === 'unspecified' && !v.apostleName);
+      // 待分配使徒：不指定還沒選人的，或者（來自預約匯入）已經指定使徒但還沒真的開始服務的，都先停在這裡
+      const pending = tv.filter(v => v.mode === 'nomen' && !v.startedAt && !v.completedAt);
       const rest = tv.filter(v => v.mode !== 'checkin' && !pending.includes(v));
       const serving = rest.filter(v => v.apostleName && v.startedAt && !v.completedAt);
       const done = rest.filter(v => !serving.includes(v));
@@ -2831,10 +2832,12 @@
           <div class="vcard-pills">${boardPills(v)}</div>
           ${boardGroupBadge(v)}
           <div class="vcard-foot">
-            <div class="vcard-need-txt">尚未分配使徒</div>
+            <div class="vcard-need-txt">${v.apostleName ? `已指定 ${esc(v.apostleName)}` : '尚未分配使徒'}</div>
             <div style="display:flex;gap:.3rem">
               ${boardGroupBtn(v)}
-              <button class="btn btn-gold btn-sm" onclick="openAssignApostle('${v.id}')">指定使徒</button>
+              ${v.apostleName
+                ? `<button class="btn btn-gold btn-sm" onclick="startVisitService('${v.id}')">開始服務</button>`
+                : `<button class="btn btn-gold btn-sm" onclick="openAssignApostle('${v.id}')">指定使徒</button>`}
             </div>
           </div>
         </div>`).join('');
@@ -2947,6 +2950,14 @@
       v.startedAt = Date.now();
       save('pos_visits', visits);
       document.getElementById('assign-apostle-overlay')?.remove();
+      if (currentNav === 'customer' && !activeId) showBoardPage();
+    }
+    // 已經有指定使徒（通常是預約匯入，使徒早就確定）但還沒真的開始服務的，直接開始，不用再跑一次指定流程
+    function startVisitService(visitId) {
+      const v = visits.find(x => x.id === visitId);
+      if (!v) return;
+      v.startedAt = Date.now();
+      save('pos_visits', visits);
       if (currentNav === 'customer' && !activeId) showBoardPage();
     }
     function markVisitDone(visitId) {
