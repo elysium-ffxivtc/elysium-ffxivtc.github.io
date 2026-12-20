@@ -1396,7 +1396,9 @@
       const v = visits.find(x => x.id === visitId);
       const staff = photoStaff();
       const targets = v?.apostleName ? [{ name: v.apostleName }, ...staff.filter(a => a.name !== v.apostleName)] : staff;
-      document.getElementById('tip-chips').innerHTML = targets.map(a => `
+      document.getElementById('tip-chips').innerHTML =
+        `<button class="chip" onclick="pickTipTarget('不指定')"><span class="chip-dot"></span>不指定（當日上班全員均分）</button>` +
+        targets.map(a => `
         <button class="chip" onclick="pickTipTarget('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}</button>
       `).join('');
       updateTipConfirm();
@@ -4267,6 +4269,11 @@
 
       const numPilgrimsEff  = (_selectedPilgrims.length || PILGRIMS.length) ? (_selectedPilgrims.length || PILGRIMS.length) : _numPilgrims;
       const numApostlesEff  = names.filter(n => n !== '（未指定）').length || 1;
+      // 不指定打賞：全數分給當天上班的所有人（使徒＋引路人合併算人數），店家不抽成
+      let unassignedTipTotal = 0;
+      tv.forEach(v => (v.tips||[]).forEach(t => { if (t.to === '不指定') unassignedTipTotal += t.amount; }));
+      const numAllStaffEff = numApostlesEff + numPilgrimsEff;
+      const tipPerHead = numAllStaffEff > 0 ? Math.floor(unassignedTipTotal / numAllStaffEff) : 0;
       const entryApostlePool = Math.floor(totWreath * 0.1);
       const wCutPerApostle = totWreath > 0 ? Math.floor(entryApostlePool / numApostlesEff) : 0;
       const entryApostleLeftover = totWreath > 0 ? entryApostlePool - wCutPerApostle * realApostleNames.length : 0;
@@ -4282,7 +4289,7 @@
         const sCut  = svPerA;
         const sp    = specialMap[name];
         const spCut = sp ? sp.qty * SPECIAL_COMMISSION : 0;
-        const sub   = wCut + nCut + pCut + exCut + sCut + spCut;
+        const sub   = wCut + nCut + pCut + exCut + sCut + spCut + tipPerHead;
 
         const rows = [
           totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numApostlesEff}）</span><span class="settle-row-base">${Math.floor(totWreath*0.1).toLocaleString()}</span><span class="settle-row-rate">÷ ${numApostlesEff}</span><span class="settle-row-cut">${wCut.toLocaleString()}</span></div>` : '',
@@ -4290,6 +4297,7 @@
           a.photos      ? `<div class="settle-row"><span class="settle-row-lbl">交名留影</span><span class="settle-row-base">${a.photos} 張</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${pCut.toLocaleString()}</span></div>` : '',
           a.photoExtras ? `<div class="settle-row"><span class="settle-row-lbl">多人合照</span><span class="settle-row-base">${a.photoExtras} 人</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${exCut.toLocaleString()}</span></div>` : '',
           svTotal       ? `<div class="settle-row"><span class="settle-row-lbl">紀念品分潤（÷ ${numA} 人）</span><span class="settle-row-base">${svPool.toLocaleString()}</span><span class="settle-row-rate">÷ ${numA}</span><span class="settle-row-cut">${sCut.toLocaleString()}</span></div>` : '',
+          unassignedTipTotal ? `<div class="settle-row"><span class="settle-row-lbl">不指定打賞（÷ ${numAllStaffEff}）</span><span class="settle-row-base">${unassignedTipTotal.toLocaleString()}</span><span class="settle-row-rate">÷ ${numAllStaffEff}</span><span class="settle-row-cut">${tipPerHead.toLocaleString()}</span></div>` : '',
           sp            ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
         ].filter(Boolean).join('');
 
@@ -4305,7 +4313,8 @@
       const apostleTotal = names.reduce((s, n) => {
         const a = aMap[n];
         const wc = n !== '（未指定）' ? wCutPerApostle : 0;
-        return s + wc + a.nomen + a.photos*20000 + a.photoExtras*20000 + svPerA;
+        const tc = n !== '（未指定）' ? tipPerHead : 0;
+        return s + wc + a.nomen + a.photos*20000 + a.photoExtras*20000 + svPerA + tc;
       }, 0);
       // Pilgrim photo cuts (separate from pilgrim pool)
       const pilgrimPhotoCuts = pilgrimPhotoNames.reduce((s,n) => {
@@ -4340,11 +4349,12 @@
         const hours = Math.max(0, parseFloat(rawHours) || 0);
         const wageCut = hours * PILGRIM_HOURLY_WAGE;
         pilgrimWageTotal += wageCut;
-        const sub   = wreathShare + svShare + pCut + exCut + spCut + wageCut;
+        const sub   = wreathShare + svShare + pCut + exCut + spCut + wageCut + tipPerHead;
         const rows = [
           `<div class="settle-row"><span class="settle-row-lbl">固定時薪</span><span class="settle-row-base"><input id="settle-pilgrim-hr-${encodeURIComponent(name)}" class="settle-input" type="text" inputmode="decimal" value="${esc(String(rawHours))}" style="width:56px" oninput="_onSettleInput('settle-pilgrim-hr-${encodeURIComponent(name)}',this.value)"> 小時</span><span class="settle-row-rate">× ${PILGRIM_HOURLY_WAGE.toLocaleString()}</span><span class="settle-row-cut">${wageCut.toLocaleString()}</span></div>`,
           totWreath ? `<div class="settle-row"><span class="settle-row-lbl">入場費分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${Math.floor(totWreath*0.2).toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${wreathShare.toLocaleString()}</span></div>` : '',
           svPilgrim   ? `<div class="settle-row"><span class="settle-row-lbl">紀念品分潤（÷ ${numPilgrimsEff}）</span><span class="settle-row-base">${svPilgrim.toLocaleString()}</span><span class="settle-row-rate">÷ ${numPilgrimsEff}</span><span class="settle-row-cut">${svShare.toLocaleString()}</span></div>` : '',
+          unassignedTipTotal ? `<div class="settle-row"><span class="settle-row-lbl">不指定打賞（÷ ${numAllStaffEff}）</span><span class="settle-row-base">${unassignedTipTotal.toLocaleString()}</span><span class="settle-row-rate">÷ ${numAllStaffEff}</span><span class="settle-row-cut">${tipPerHead.toLocaleString()}</span></div>` : '',
           pCut      ? `<div class="settle-row"><span class="settle-row-lbl">交名留影</span><span class="settle-row-base">${a.photos} 張</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${pCut.toLocaleString()}</span></div>` : '',
           exCut     ? `<div class="settle-row"><span class="settle-row-lbl">多人合照</span><span class="settle-row-base">${a.photoExtras} 人</span><span class="settle-row-rate">固定 20,000</span><span class="settle-row-cut">${exCut.toLocaleString()}</span></div>` : '',
           sp        ? `<div class="settle-row"><span class="settle-row-lbl">心像殘響</span><span class="settle-row-base">${sp.qty} 份</span><span class="settle-row-rate">固定 ${SPECIAL_COMMISSION.toLocaleString()}</span><span class="settle-row-cut">${spCut.toLocaleString()}</span></div>` : '',
@@ -4382,9 +4392,10 @@
 
       houseTotal += pilgrimPoolLeftover;
       houseTotal -= pilgrimWageTotal;
+      houseTotal -= tipPerHead * numPilgrimsEff; // 不指定打賞 100% 給員工，店家不抽成；使徒那份已經算在 apostleTotal 裡
       const recorded  = tv.reduce((s,v) => s + (v.total||0), 0);
       const revenue   = recorded + svTotal;
-      const wages     = apostleTotal + pilgrimPoolPaid + pilgrimPhotoCuts + totSpecialCommission + pilgrimWageTotal;
+      const wages     = apostleTotal + pilgrimPoolPaid + pilgrimPhotoCuts + totSpecialCommission + pilgrimWageTotal + tipPerHead * numPilgrimsEff;
       const profit    = houseTotal;
 
       document.getElementById('pos-content').innerHTML = `
