@@ -4197,7 +4197,8 @@
       const allNames   = Object.keys(aMap);
       const names      = allNames.filter(n => !pilgrimNms.has(n));  // apostles only for svPerA calc
       const pilgrimPhotoNames = allNames.filter(n => pilgrimNms.has(n));
-      const numA   = names.length || 1;
+      const realApostleNames = names.filter(n => n !== '（未指定）');
+      const numA   = realApostleNames.length || 1; // 不把「（未指定）」算進分潤人數
 
       // 紀念品計算：店家：營業店員：接待 ＝ 7：1：2（跟入場費同一套比例）
       const svTotal  = SOUVENIR_ITEMS.reduce((s,item) => s + _svItems[item.id].price * _svItems[item.id].qty, 0);
@@ -4205,7 +4206,6 @@
       const svPool   = Math.floor(svTotal * 0.1); // 使徒總池
       const svPilgrim  = svTotal - svHouse - svPool;
       const svPerA   = numA > 0 ? Math.floor(svPool / numA) : 0;
-      const realApostleNames = names.filter(n => n !== '（未指定）');
       const svApostleLeftover = svPool - svPerA * realApostleNames.length;
 
       // 匯總
