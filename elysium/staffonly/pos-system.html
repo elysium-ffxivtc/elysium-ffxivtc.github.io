@@ -1395,11 +1395,13 @@
       document.getElementById('tip-amount').value = '';
       const staff = photoStaff();
       const chip = a => `<button class="chip" onclick="pickTipTarget('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}</button>`;
-      const apostleGroup = staff.filter(a => a.tag !== '引路人');
       const pilgrimGroup = staff.filter(a => a.tag === '引路人');
+      const clericGroup  = staff.filter(a => a.tag === '司祭・監禮者' || a.tag === '銀紗使');
+      const apostleGroup = staff.filter(a => a.tag !== '引路人' && a.tag !== '司祭・監禮者' && a.tag !== '銀紗使');
       document.getElementById('tip-chips').innerHTML =
         `<div class="info-section-title" style="width:100%">使徒</div>` + apostleGroup.map(chip).join('') +
-        (pilgrimGroup.length ? `<div class="info-section-title" style="width:100%;margin-top:.3rem">引路人</div>` + pilgrimGroup.map(chip).join('') : '');
+        (pilgrimGroup.length ? `<div class="info-section-title" style="width:100%;margin-top:.3rem">引路人</div>` + pilgrimGroup.map(chip).join('') : '') +
+        (clericGroup.length ? `<div class="info-section-title" style="width:100%;margin-top:.3rem">司祭‧監禮者‧銀紗使</div>` + clericGroup.map(chip).join('') : '');
       updateTipConfirm();
       document.getElementById('tip-overlay').classList.add('show');
     }
