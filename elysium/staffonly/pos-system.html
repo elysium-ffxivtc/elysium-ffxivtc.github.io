@@ -1261,14 +1261,14 @@
       renderSidebar();
       fetchApostles();
       applyUserMode();
-      /* ponytail: 使用者要求暫時停用凌晨 2 點自動轉 pilgrim 的機制（還在整理流程，不希望候位中的客人被自動搬走），
+      /* ponytail: 使用者要求暫時停用凌晨自動轉 pilgrim 的機制（還在整理流程，不希望候位中的客人被自動搬走），
          先不呼叫 checkAutoPilgrim()，函式本身留著，之後要恢復就把這行跟下面 setInterval 打開 */
       if (currentNav === 'customer' && !activeId) showBoardPage();
     }
 
     function checkAutoPilgrim() {
       const now = new Date();
-      if (now.getHours() !== 2) return;
+      if (now.getHours() !== 5) return;
       const today = getBusinessDate();
       const ranKey = 'pilgrimAutoRan_' + today;
       if (localStorage.getItem(ranKey)) return;
@@ -1290,7 +1290,7 @@
     // ponytail: 跟上面 tryInit() 的呼叫一起暫停，先不要每分鐘檢查觸發
     // setInterval(() => {
     //   const h = new Date().getHours();
-    //   if (h === 2) checkAutoPilgrim();
+    //   if (h === 5) checkAutoPilgrim();
     // }, 60000);
 
     function fbRefresh() {
@@ -1494,7 +1494,7 @@
     function pad(n) { return String(n).padStart(2,'0'); }
     function getBusinessDate() {
       const d = new Date();
-      if (d.getHours() < 2) d.setDate(d.getDate() - 1);
+      if (d.getHours() < 5) d.setDate(d.getDate() - 1);
       return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
     }
     function isNomenRecord(v) {
@@ -4200,11 +4200,15 @@
 
       // 匯總
       let totNomen = 0, totPhotos = 0, totPhotoExtras = 0, totPhotoSig = 0, totOrders = 0, totHouseOther = 0;
-      // 花環從所有來訪加總（不依使徒歸屬）
+      // 花環從所有來訪加總（不依使徒歸屬），同時分開算現場／預約各幾位、各多少錢
       let totWreath = 0;
+      let wreathWalkinCount = 0, wreathWalkinTotal = 0, wreathBookedCount = 0, wreathBookedTotal = 0;
       tv.forEach(v => (v.services||[]).forEach(sid => {
         if (sid === 'wreath_booked' || sid === 'wreath_walkin') {
-          const svc = SERVICES.find(s => s.id === sid); if (svc) totWreath += svc.price;
+          const svc = SERVICES.find(s => s.id === sid); if (!svc) return;
+          totWreath += svc.price;
+          if (sid === 'wreath_walkin') { wreathWalkinCount++; wreathWalkinTotal += svc.price; }
+          else                         { wreathBookedCount++; wreathBookedTotal += svc.price; }
         }
       }));
       names.forEach(n => {
@@ -4400,7 +4404,7 @@
           </div>
           <div class="settle-rows">
             ${[
-              totWreath     ? `<div class="settle-row"><span class="settle-row-lbl">入場費（花環）</span><span class="settle-row-base">${totWreath.toLocaleString()}</span><span class="settle-row-rate">× 70%</span><span class="settle-row-cut">${Math.floor(totWreath*0.7).toLocaleString()}</span></div>` : '',
+              totWreath     ? `<div class="settle-row"><span class="settle-row-lbl">入場費（花環）<span style="color:var(--dim);font-size:11px;display:block">現場 ${wreathWalkinCount} 位 ${wreathWalkinTotal.toLocaleString()}／預約 ${wreathBookedCount} 位 ${wreathBookedTotal.toLocaleString()}</span></span><span class="settle-row-base">${totWreath.toLocaleString()}</span><span class="settle-row-rate">× 70%</span><span class="settle-row-cut">${Math.floor(totWreath*0.7).toLocaleString()}</span></div>` : '',
               totPhotos     ? `<div class="settle-row"><span class="settle-row-lbl">交名留影（店家）</span><span class="settle-row-base">${totPhotos} 張</span><span class="settle-row-rate">固定 80,000</span><span class="settle-row-cut">${(totPhotos*80000).toLocaleString()}</span></div>` : '',
               totPhotoSig   ? `<div class="settle-row"><span class="settle-row-lbl">加簽名（交名留影）</span><span class="settle-row-base">${totPhotoSig.toLocaleString()}</span><span class="settle-row-rate">× 100%</span><span class="settle-row-cut">${totPhotoSig.toLocaleString()}</span></div>` : '',
               totExtraSig   ? `<div class="settle-row"><span class="settle-row-lbl">加簽名（多人合照）</span><span class="settle-row-base">${totExtraSig.toLocaleString()}</span><span class="settle-row-rate">× 100%</span><span class="settle-row-cut">${totExtraSig.toLocaleString()}</span></div>` : '',
