@@ -3218,9 +3218,10 @@
       _orderPanelVisitId = visitId;
       _orderPanelDraft = [...MENU_ITEMS, ...getSpecialMenu()].map(m => ({ ...m, qty: 0 }));
       _orderPanelSvc = {
-        services: (v.services || []).filter(sid => sid === 'photo' || sid === 'photo_sig'),
+        services: (v.services || []).filter(sid => sid === 'photo' || sid === 'photo_sig' || sid === 'nomen30'),
         photoExtras: [...(v.photoExtras || [])],
         photoExtraSigs: [...(v.photoExtraSigs || [])],
+        nomenApostle: v.apostleName || null,
       };
       document.body.insertAdjacentHTML('beforeend', `
         <div class="overlay show" id="order-panel-overlay" onclick="if(event.target===this) closeOrderPanel()">
@@ -3229,6 +3230,9 @@
             <div>
               <div class="step-lbl"><span class="step-num">1</span>其他服務加購</div>
               <div class="pick-grid" style="margin-bottom:1rem">
+                <button class="pick-card" id="order-svc-nomen30" onclick="toggleOrderPanelSvc('nomen30')">
+                  <div class="pick-card-name">顯名儀</div><div class="pick-card-sub" id="order-svc-nomen30-price">依使徒等級 15萬／20萬</div>
+                </button>
                 <button class="pick-card" id="order-svc-photo" onclick="toggleOrderPanelSvc('photo')">
                   <div class="pick-card-name">交名留影</div><div class="pick-card-sub">${svcPrice('photo').toLocaleString()} Gil</div>
                 </button>
@@ -3238,6 +3242,10 @@
                 <button class="pick-card" id="order-svc-photo_extra" onclick="toggleOrderPanelSvc('photo_extra')">
                   <div class="pick-card-name">多人合照</div><div class="pick-card-sub" id="order-svc-photo_extra-price">需先選交名留影</div>
                 </button>
+              </div>
+              <div id="order-nomen-apostle-row" style="display:none;margin:-.5rem 0 1rem">
+                <div class="member-sub" style="margin-bottom:.4rem">指定使徒</div>
+                <div class="apostle-chips" id="order-nomen-apostle-chips"></div>
               </div>
               <div id="order-photo-extra-qty-row" style="display:none;align-items:center;gap:.6rem;margin:-.5rem 0 1rem">
                 <span class="member-sub">多人合照人數</span>
@@ -3294,6 +3302,11 @@
       renderOrderPanelSvc();
       renderOrderPanelMenu();
     }
+    function pickOrderPanelNomenApostle(name) {
+      _orderPanelSvc.nomenApostle = name;
+      renderOrderPanelSvc();
+      renderOrderPanelMenu();
+    }
     function changeOrderPanelPhotoExtra(delta) {
       const count = _orderPanelSvc.photoExtras.length;
       const next = Math.max(0, count + delta);
@@ -3307,7 +3320,23 @@
       renderOrderPanelSvc();
       renderOrderPanelMenu();
     }
+    // 顯名儀如果是這次點餐才加購（而非到店時就指名），要現場選是哪位使徒；
+    // 到店時就已經指名的（v.apostleName 本來就有值），沿用原本的人、不用再選一次
     function renderOrderPanelSvc() {
+      const v = visits.find(x => x.id === _orderPanelVisitId);
+      const hasNomen = _orderPanelSvc.services.includes('nomen30');
+      const nomenName = v.apostleName || _orderPanelSvc.nomenApostle;
+      document.getElementById('order-svc-nomen30').classList.toggle('on', hasNomen);
+      document.getElementById('order-svc-nomen30-price').textContent = !hasNomen
+        ? '依使徒等級 15萬／20萬' : (nomenName ? nomenPrice(nomenName).toLocaleString() + ' Gil' : '請先選擇使徒');
+      const needsPick = hasNomen && !v.apostleName;
+      document.getElementById('order-nomen-apostle-row').style.display = needsPick ? 'block' : 'none';
+      if (needsPick) {
+        const summonable = APOSTLES.filter(a => a.tag !== '銀紗使' && a.tag !== '引路人');
+        document.getElementById('order-nomen-apostle-chips').innerHTML = summonable.map(a => `
+          <button class="chip ${_orderPanelSvc.nomenApostle===a.name?'on':''}" onclick="pickOrderPanelNomenApostle('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}<span style="color:var(--dim);font-size:11px">${a.tag?esc(a.tag)+'・':''}${nomenPrice(a.name).toLocaleString()}</span></button>
+        `).join('');
+      }
       document.getElementById('order-svc-photo').classList.toggle('on', _orderPanelSvc.services.includes('photo'));
       document.getElementById('order-svc-photo_sig').classList.toggle('on', _orderPanelSvc.services.includes('photo_sig'));
       const count = _orderPanelSvc.photoExtras.length;
@@ -3353,8 +3382,10 @@
       document.getElementById('order-panel-menu').innerHTML =
         `<div class="info-section-title">一般餐點</div>` + regular.map(x => row(x.m, x.i)).join('') +
         `<div class="info-section-title" style="margin-top:.5rem">隱藏菜單（心像殘響）</div>` + special.map(x => row(x.m, x.i)).join('');
+      const v = visits.find(x => x.id === _orderPanelVisitId);
+      const nomenName = v?.apostleName || _orderPanelSvc.nomenApostle;
       const menuSubtotal = _orderPanelDraft.reduce((s, m) => s + m.price * m.qty, 0);
-      const svcSubtotal = _orderPanelSvc.services.reduce((s, id) => s + svcPrice(id), 0)
+      const svcSubtotal = _orderPanelSvc.services.reduce((s, id) => s + (id === 'nomen30' ? (nomenName ? nomenPrice(nomenName) : 0) : svcPrice(id)), 0)
         + _orderPanelSvc.photoExtras.length * svcPrice('photo_extra')
         + _orderPanelSvc.photoExtraSigs.filter(Boolean).length * 20000;
       document.getElementById('order-panel-svc-subtotal').textContent = svcSubtotal.toLocaleString() + ' Gil';
@@ -3363,12 +3394,19 @@
     function confirmOrderPanel() {
       const v = visits.find(x => x.id === _orderPanelVisitId);
       if (!v) return;
+      if (_orderPanelSvc.services.includes('nomen30') && !v.apostleName && !_orderPanelSvc.nomenApostle) {
+        alert('請先選擇要指名的使徒。'); return;
+      }
+      if (_orderPanelSvc.services.includes('nomen30') && !v.apostleName) {
+        v.apostleName = _orderPanelSvc.nomenApostle;
+        v.apostleTag  = APOSTLES.find(a => a.name === _orderPanelSvc.nomenApostle)?.tag || '';
+      }
       const newItems = _orderPanelDraft.filter(m => m.qty > 0).map(m => ({
         name: m.name, price: m.price, qty: m.qty, served: false,
         ...(m.forName ? { special: true, forName: m.forName, forTag: m.forTag || '' } : {}),
       }));
       v.orders = [...(v.orders || []), ...newItems];
-      const keptServices = (v.services || []).filter(sid => sid !== 'photo' && sid !== 'photo_sig' && sid !== 'photo_extra');
+      const keptServices = (v.services || []).filter(sid => sid !== 'photo' && sid !== 'photo_sig' && sid !== 'photo_extra' && sid !== 'nomen30');
       const addedPhotoExtra = _orderPanelSvc.photoExtras.map(() => 'photo_extra');
       v.services = [...keptServices, ..._orderPanelSvc.services, ...addedPhotoExtra];
       v.photoExtras = _orderPanelSvc.photoExtras.filter(n => n);
