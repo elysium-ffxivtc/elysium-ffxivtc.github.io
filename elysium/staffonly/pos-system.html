@@ -2839,6 +2839,8 @@
           </div>
         </div>`).join('');
 
+      const orderPeekLink = id => `<div class="vcard-need-txt" style="color:var(--dim);cursor:url('../image/arr-cursors/arr-small-link.cur'),pointer;text-decoration:underline;text-underline-offset:2px" onclick="openOrderPeek('${id}')">餐點明細</div>`;
+
       const renderServing = list => !list.length ? `<div class="bcol-empty">目前沒有項目</div>` : list.map(v => `
         <div class="vcard"${boardVcardAttrs(v)}>
           <div class="vcard-top">
@@ -2855,10 +2857,12 @@
             <div style="display:flex;align-items:center;gap:.6rem">
               <div class="vcard-apostle"><span class="vcard-apostle-dot"></span>${esc(v.apostleName)}</div>
               ${boardGroupBtn(v)}
-              <button class="btn btn-outline btn-sm" onclick="openOrderPeek('${v.id}')">餐點明細</button>
-              <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
               <button class="btn btn-sm" style="color:var(--green);border:1px solid var(--green);background:none" onclick="markVisitDone('${v.id}')">完成</button>
             </div>
+          </div>
+          <div class="vcard-foot" style="margin-top:.5rem;flex-wrap:wrap;gap:.4rem">
+            ${orderPeekLink(v.id)}
+            <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
           </div>
         </div>`).join('');
 
@@ -2875,11 +2879,13 @@
             <div class="vcard-amount">${(v.total||0).toLocaleString()} Gil</div>
             <div style="display:flex;align-items:center;gap:.6rem">
               <div class="vcard-apostle" style="color:var(--dim)">${v.apostleName ? esc(v.apostleName) : '—'}</div>
-              ${v.mode !== 'checkin' ? `<button class="btn btn-outline btn-sm" onclick="openOrderPeek('${v.id}')">餐點明細</button>` : ''}
-              ${v.mode !== 'checkin' ? `<button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>` : ''}
               ${v.completedAt ? `<button class="btn btn-outline btn-sm" onclick="undoVisitDone('${v.id}')">復原</button>` : ''}
             </div>
           </div>
+          ${v.mode !== 'checkin' ? `<div class="vcard-foot" style="margin-top:.5rem;flex-wrap:wrap;gap:.4rem">
+            ${orderPeekLink(v.id)}
+            <button class="btn btn-outline btn-sm" onclick="openEditVisit('${v.id}','${v.customerId}')">加購/編輯</button>
+          </div>` : ''}
         </div>`).join('');
 
       document.getElementById('pos-content').innerHTML = `
