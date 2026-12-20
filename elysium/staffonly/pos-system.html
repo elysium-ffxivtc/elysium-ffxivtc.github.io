@@ -1396,9 +1396,7 @@
       const v = visits.find(x => x.id === visitId);
       const staff = photoStaff();
       const targets = v?.apostleName ? [{ name: v.apostleName }, ...staff.filter(a => a.name !== v.apostleName)] : staff;
-      document.getElementById('tip-chips').innerHTML =
-        `<button class="chip" onclick="pickTipTarget('不指定')"><span class="chip-dot"></span>不指定（當日上班全員均分）</button>` +
-        targets.map(a => `
+      document.getElementById('tip-chips').innerHTML = targets.map(a => `
         <button class="chip" onclick="pickTipTarget('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}</button>
       `).join('');
       updateTipConfirm();
@@ -4078,6 +4076,7 @@
       { id: 'black_pearl', name: '黑珍珠' },
     ];
     let _svItems = { holy_water: {price:0,qty:1}, white_pearl: {price:0,qty:1}, black_pearl: {price:0,qty:1} };
+    let _unassignedTip = 0; // 不指定打賞：當日結帳手動輸入總額
     let _numPilgrims = 1, _selectedPilgrims = [], _schedPilgrimsDate = '';
     let _pilgrimHours = {}, _hoursDate = '';
     const PILGRIM_HOURLY_WAGE = 100000;
@@ -4091,6 +4090,7 @@
         else                   _svItems[itemId].qty   = Math.max(1, parseInt(val) || 1);
       }
       if (id === 'settle-num-pilgrims') _numPilgrims = Math.max(1, parseInt(val) || 1);
+      if (id === 'settle-unassigned-tip') _unassignedTip = Math.max(0, parseInt(val) || 0);
       // 時薪欄位存使用者輸入的原始字串（不在這裡就 parseFloat），不然打「4.5」中途的句點
       // 會被每次按鍵重算畫面時吃掉（parseFloat('4.') 會變回 4）；數值計算改到用到的地方再轉
       const hrMatch = id.match(/^settle-pilgrim-hr-(.+)$/);
@@ -4162,6 +4162,8 @@
       });
       const gEl = document.getElementById('settle-num-pilgrims');
       if (gEl) _numPilgrims = Math.max(1, parseInt(gEl.value) || 1);
+      const tipEl = document.getElementById('settle-unassigned-tip');
+      if (tipEl) _unassignedTip = Math.max(0, parseInt(tipEl.value) || 0);
 
       const today = getBusinessDate();
       const tv = visits.filter(v => v.date === today);
@@ -4269,9 +4271,8 @@
 
       const numPilgrimsEff  = (_selectedPilgrims.length || PILGRIMS.length) ? (_selectedPilgrims.length || PILGRIMS.length) : _numPilgrims;
       const numApostlesEff  = names.filter(n => n !== '（未指定）').length || 1;
-      // 不指定打賞：全數分給當天上班的所有人（使徒＋引路人合併算人數），店家不抽成
-      let unassignedTipTotal = 0;
-      tv.forEach(v => (v.tips||[]).forEach(t => { if (t.to === '不指定') unassignedTipTotal += t.amount; }));
+      // 不指定打賞：當日結帳手動輸入總額，全數分給當天上班的所有人（使徒＋引路人合併算人數），店家不抽成
+      const unassignedTipTotal = _unassignedTip;
       const numAllStaffEff = numApostlesEff + numPilgrimsEff;
       const tipPerHead = numAllStaffEff > 0 ? Math.floor(unassignedTipTotal / numAllStaffEff) : 0;
       const entryApostlePool = Math.floor(totWreath * 0.1);
@@ -4418,6 +4419,21 @@
             <span style="font-size:12px;color:var(--dim)">紀念品合計</span>
             <span style="color:var(--gold);font-weight:700;font-size:1rem">${svTotal.toLocaleString()} Gil</span>
             ${svTotal ? `<span style="font-size:12px;color:var(--dim)">（店家 ${svHouse.toLocaleString()} ／使徒 ${svPool.toLocaleString()} ／引路人 ${svPilgrim.toLocaleString()}）</span>` : ''}
+          </div>
+          </div>
+        </div>
+
+        <div class="settle-block" style="margin-bottom:1.5rem">
+          <div class="info-section-title" style="margin-bottom:.5rem">不指定打賞</div>
+          <div class="settle-rows">
+          <div class="settle-sv-row" style="margin-top:0;margin-bottom:.4rem">
+            <span style="font-size:14px;min-width:48px">總額</span>
+            <input id="settle-unassigned-tip" type="text" inputmode="numeric" class="settle-input" placeholder="當日不指定打賞總額" value="${_unassignedTip||''}" style="width:160px" oninput="_onSettleInput('settle-unassigned-tip',this.value)">
+            <span style="color:var(--dim)">Gil</span>
+          </div>
+          <div class="settle-sv-row" style="margin-top:.5rem;padding-top:.5rem;border-top:1px solid var(--border)">
+            <span style="font-size:12px;color:var(--dim)">均分給當天上班全員（${numAllStaffEff} 人，不含店家抽成）</span>
+            ${unassignedTipTotal ? `<span style="color:var(--gold);font-weight:700;font-size:1rem">每人 ${tipPerHead.toLocaleString()} Gil</span>` : ''}
           </div>
           </div>
         </div>
