@@ -4183,16 +4183,18 @@
         });
       });
 
-      const pilgrimNms   = new Set(PILGRIMS.map(g => g.name));
+      // 引路人名單改讀 apostles.html 的 tag（人員管理的 PILGRIMS 手動名單已經不再是主要來源），
+      // 另外併入今天排班表上的名字，避免有人還沒被加進 apostles.html 時漏判
+      const pilgrimNms   = new Set([...APOSTLES.filter(a => a.tag === '引路人').map(a => a.name), ..._selectedPilgrims, ...PILGRIMS.map(g => g.name)]);
       const allNames   = Object.keys(aMap);
       const names      = allNames.filter(n => !pilgrimNms.has(n));  // apostles only for svPerA calc
       const pilgrimPhotoNames = allNames.filter(n => pilgrimNms.has(n));
       const numA   = names.length || 1;
 
-      // 紀念品計算
+      // 紀念品計算：店家：營業店員：接待 ＝ 7：1：2（跟入場費同一套比例）
       const svTotal  = SOUVENIR_ITEMS.reduce((s,item) => s + _svItems[item.id].price * _svItems[item.id].qty, 0);
       const svHouse  = Math.floor(svTotal * 0.7);
-      const svPool   = Math.floor(svTotal * 0.2); // 使徒總池
+      const svPool   = Math.floor(svTotal * 0.1); // 使徒總池
       const svPilgrim  = svTotal - svHouse - svPool;
       const svPerA   = numA > 0 ? Math.floor(svPool / numA) : 0;
       const realApostleNames = names.filter(n => n !== '（未指定）');
