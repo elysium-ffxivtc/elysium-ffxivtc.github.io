@@ -800,17 +800,6 @@
 
   </div><!-- end pos-main -->
 
-  <!-- 舊客到訪 Modal -->
-  <div class="modal-overlay" id="modal-walkin-search" onclick="if(event.target===this)closeModal('modal-walkin-search')">
-    <div class="modal-box" style="max-width:360px">
-      <div class="modal-title">舊客到訪</div>
-      <input class="pos-input" id="walkin-search-inp" type="text" placeholder="搜尋角色名 / Discord…"
-             style="width:100%;box-sizing:border-box;margin-bottom:.75rem"
-             oninput="renderWalkinSearch()">
-      <div id="walkin-search-list" style="max-height:280px;overflow-y:auto"></div>
-    </div>
-  </div>
-
   <!-- 加時 Modal -->
   <div class="modal-overlay" id="modal-ot" onclick="if(event.target===this)closeModal('modal-ot')">
     <div class="modal-box" style="max-width:320px">
@@ -2914,8 +2903,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between">
             <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">營運台</span>
             <div style="display:flex;gap:.5rem">
-              <button class="btn btn-outline" onclick="openNewCustomerModal()">＋ 新增現場客戶</button>
-              <button class="btn btn-gold" onclick="openWalkinSearchModal()">舊客到訪</button>
+              <button class="btn btn-gold" onclick="openCheckin()">＋ 現場報到</button>
             </div>
           </div>
           <div class="board-stats">
@@ -4043,35 +4031,150 @@
     }
 
     // ────────────────────────────────────────────────────────────
-    //  舊客到訪快速搜尋
+    //  現場報到（單一輸入框：打字搜尋既有客戶，有符合的直接選；沒有符合的繼續當新客戶建立。
+    //  一次可以加多人，同行一起到訪的可以一起報到並標成同一組，送出後留在營運台，不跳轉頁面。）
     // ────────────────────────────────────────────────────────────
-    function openWalkinSearchModal() {
-      const inp = document.getElementById('walkin-search-inp');
-      if (inp) inp.value = '';
-      renderWalkinSearch();
-      document.getElementById('modal-walkin-search').classList.add('open');
-      setTimeout(() => inp?.focus(), 80);
+    let checkinList = [], checkinJoinGroup = null;
+    function openCheckin() {
+      checkinList = [];
+      checkinJoinGroup = null;
+      document.body.insertAdjacentHTML('beforeend', `
+        <div class="bpanel-overlay show" id="checkin-overlay" onclick="if(event.target===this) closeCheckin()">
+          <div class="bpanel">
+            <div class="bpanel-hdr"><div class="bpanel-title">現場報到</div><button class="bpanel-close" onclick="closeCheckin()">✕</button></div>
+            <div>
+              <div class="bstep-lbl">加入報到名單（一次可加多人，同行一起到訪就都加進來）</div>
+              <input class="pos-input" id="ci-search" placeholder="輸入角色名稱" style="width:100%" oninput="renderCheckinSearch()">
+              <div id="ci-results"></div>
+            </div>
+            <div>
+              <div class="bstep-lbl">本次報到名單</div>
+              <div id="checkin-list" style="display:flex;flex-direction:column;gap:.4rem"></div>
+            </div>
+            <div>
+              <div class="bstep-lbl">補入既有同行（晚到的朋友，選擇要加入哪一組）</div>
+              <div id="checkin-join-chips"></div>
+            </div>
+            <div class="bpanel-confirm">
+              <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dim)"><span>人數</span><b id="checkin-count" style="color:var(--text)">0 人</b></div>
+              <button class="btn btn-gold" id="checkin-confirm-btn" disabled onclick="confirmCheckin()">完成報到</button>
+            </div>
+          </div>
+        </div>`);
+      renderCheckinList();
+      renderCheckinJoinChips();
+      setTimeout(() => document.getElementById('ci-search')?.focus(), 80);
     }
+    function closeCheckin() { document.getElementById('checkin-overlay')?.remove(); }
 
-    function renderWalkinSearch() {
-      const q = (document.getElementById('walkin-search-inp')?.value || '').toLowerCase().trim();
-      const list = document.getElementById('walkin-search-list');
-      if (!list) return;
-      const results = q
-        ? customers.filter(c =>
-            (c.name||'').toLowerCase().includes(q) ||
-            (c.discord||'').toLowerCase().includes(q))
-        : customers.slice().sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||'')).slice(0, 20);
-      if (!results.length) {
-        list.innerHTML = `<div style="padding:1rem;font-size:14px;color:var(--dim);text-align:center">查無結果</div>`;
-        return;
-      }
-      list.innerHTML = results.map(c => `
-        <div class="pos-customer-item" style="cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer" onclick="walkinSelectCustomer('${c.id}')">
+    function renderCheckinSearch() {
+      const raw = document.getElementById('ci-search').value;
+      const q = raw.toLowerCase().trim();
+      const area = document.getElementById('ci-results');
+      if (!q) { area.innerHTML = ''; return; }
+      const today = getBusinessDate();
+      const picked = checkinList.filter(e => e.customerId).map(e => e.customerId);
+      const checkedInToday = new Set(visits.filter(v => v.date === today).map(v => v.customerId));
+      const matches = customers.filter(c =>
+        !picked.includes(c.id) && !checkedInToday.has(c.id) && (c.name||'').toLowerCase().includes(q));
+      const matchRows = matches.map(c => `
+        <div class="pos-customer-item" style="cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer" onclick="pickExistingForCheckin('${c.id}')">
           <div class="pos-ci-name">${esc(c.name)}</div>
           <div class="pos-ci-discord">${esc(c.discord||'—')} · ${esc(c.server||'—')}</div>
           <div class="pos-ci-pts">名痕 ${c.pointsTotal||0} pt</div>
         </div>`).join('');
+      area.innerHTML = `
+        ${matchRows}
+        <div style="border-top:1px dashed var(--border);margin-top:.5rem;padding-top:.6rem">
+          <div class="bstep-lbl">${matches.length ? '都不是？用這個名字建立新客戶' : '找不到符合的，建立新客戶'}</div>
+          <select class="pos-select" id="ci-new-server" style="width:100%;margin-bottom:.5rem">
+            <option value="">選擇伺服器</option>
+            <option>伊弗利特</option><option>迦樓羅</option><option>利維坦</option>
+            <option>鳳凰</option><option>奧汀</option><option>巴哈姆特</option><option>泰坦</option>
+          </select>
+          <button class="btn btn-gold" style="width:100%" onclick="addNewForCheckin()">加入名單</button>
+        </div>`;
+    }
+
+    function pickExistingForCheckin(id) {
+      const c = customers.find(x => x.id === id);
+      if (!c) return;
+      checkinList.push({ name: c.name, server: c.server, customerId: c.id });
+      document.getElementById('ci-search').value = '';
+      document.getElementById('ci-results').innerHTML = '';
+      renderCheckinList();
+    }
+    function addNewForCheckin() {
+      const name = document.getElementById('ci-search').value.trim();
+      const server = document.getElementById('ci-new-server')?.value || '';
+      if (!name) return;
+      checkinList.push({ name, server });
+      document.getElementById('ci-search').value = '';
+      document.getElementById('ci-results').innerHTML = '';
+      renderCheckinList();
+    }
+    function removeFromCheckinList(i) {
+      checkinList.splice(i, 1);
+      renderCheckinList();
+    }
+    function renderCheckinList() {
+      const list = document.getElementById('checkin-list');
+      if (!list) return;
+      list.innerHTML = checkinList.length ? checkinList.map((e, i) => `
+        <div class="pos-customer-item" style="display:flex;align-items:center;justify-content:space-between;cursor:default">
+          <div><div class="pos-ci-name">${esc(e.name)}</div><div class="pos-ci-discord">@${esc(e.server)||'—'}${e.customerId ? ' ・ 舊客' : ' ・ 新客'}</div></div>
+          <button class="btn btn-outline btn-sm" onclick="removeFromCheckinList(${i})">移除</button>
+        </div>`).join('') : `<div style="font-size:13px;color:var(--dim)">尚未加入任何人</div>`;
+      document.getElementById('checkin-count').textContent = checkinList.length + ' 人';
+      document.getElementById('checkin-confirm-btn').disabled = checkinList.length === 0;
+    }
+
+    function renderCheckinJoinChips() {
+      const gids = boardTodayGroups();
+      const el = document.getElementById('checkin-join-chips');
+      if (!el) return;
+      if (!gids.length) { el.innerHTML = `<div style="font-size:13px;color:var(--dim)">目前現場沒有同行中的團體</div>`; return; }
+      const today = getBusinessDate();
+      el.innerHTML = gids.map((gid, idx) => {
+        const n = visits.filter(x => x.groupId === gid && x.date === today).length;
+        const on = checkinJoinGroup === gid;
+        const color = BOARD_GROUP_COLORS[idx % BOARD_GROUP_COLORS.length];
+        return `<button class="bchip${on ? ' on' : ''}" onclick="pickJoinGroup('${gid}')">同行 ${boardGroupLetter(idx)}<span style="color:var(--dim);font-size:11px">・${n} 人</span></button>`;
+      }).join('');
+    }
+    function pickJoinGroup(gid) {
+      checkinJoinGroup = checkinJoinGroup === gid ? null : gid;
+      renderCheckinJoinChips();
+    }
+
+    function confirmCheckin() {
+      if (!checkinList.length) return;
+      const gid = checkinJoinGroup || (checkinList.length > 1 ? ('g_' + Date.now()) : null);
+      let customersChanged = false;
+      const today = getBusinessDate();
+      checkinList.forEach(e => {
+        let custId = e.customerId;
+        if (!custId) {
+          const c = {
+            id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+            name: e.name, discord: '', server: e.server, contact: '', notes: '',
+            pointsTotal: 0, hasRedeemedUltimate: false,
+            createdAt: new Date().toISOString(),
+          };
+          customers.push(c);
+          custId = c.id;
+          customersChanged = true;
+        }
+        createWalkinCheckin(custId);
+        if (gid) {
+          const v = visits.find(x => x.customerId === custId && x.date === today && x.mode === 'checkin');
+          if (v) v.groupId = gid;
+        }
+      });
+      if (customersChanged) save('pos_customers', customers);
+      save('pos_visits', visits);
+      closeCheckin();
+      showBoardPage();
     }
 
     function createWalkinCheckin(customerId) {
@@ -4083,7 +4186,7 @@
       const wreathSvc = SERVICES.find(s => s.id === 'wreath_walkin');
       const wp = wreathSvc?.price || 0;
       const v = {
-        id: 'v_' + Date.now(),
+        id: 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
         customerId,
         mode: 'checkin',
         date: today,
@@ -4107,24 +4210,9 @@
       save('pos_visits', visits);
     }
 
-    function walkinSelectCustomer(id) {
-      closeModal('modal-walkin-search');
-      createWalkinCheckin(id);
-      renderSidebar();
-      gotoCustomerProfile(id);
-    }
-
     // ────────────────────────────────────────────────────────────
-    //  客戶 Modal（新增 / 編輯）
+    //  客戶 Modal（編輯既有客戶資料）
     // ────────────────────────────────────────────────────────────
-    function openNewCustomerModal() {
-      ['nc-name','nc-discord','nc-contact','nc-notes'].forEach(k => document.getElementById(k).value='');
-      document.getElementById('nc-server').value = '';
-      document.getElementById('modal-customer-title').textContent = '新增客戶';
-      document.getElementById('modal-customer-confirm').onclick = createCustomer;
-      document.getElementById('modal-customer').classList.add('open');
-    }
-
     function openEditCustomerModal(id) {
       const c = customers.find(x => x.id===id);
       if (!c) return;
@@ -4136,33 +4224,6 @@
       document.getElementById('modal-customer-title').textContent = '編輯客戶資料';
       document.getElementById('modal-customer-confirm').onclick = () => updateCustomer(id);
       document.getElementById('modal-customer').classList.add('open');
-    }
-
-    function createCustomer() {
-      const name = document.getElementById('nc-name').value.trim();
-      if (!name) { alert('請填寫角色名稱'); return; }
-      const c = {
-        id: 'c_' + Date.now(),
-        name,
-        discord: document.getElementById('nc-discord').value.trim(),
-        server:  document.getElementById('nc-server').value,
-        contact: document.getElementById('nc-contact').value.trim(),
-        notes:   document.getElementById('nc-notes').value.trim(),
-        pointsTotal: 0,
-        hasRedeemedUltimate: false,
-        createdAt: new Date().toISOString(),
-      };
-      customers.push(c);
-      save('pos_customers', customers);
-      createWalkinCheckin(c.id);
-      closeModal('modal-customer');
-      currentNav = 'customer';
-      activeId = c.id;
-      ['customer','roster','stats','activity','settlement'].forEach(t => {
-        const btn = document.getElementById('nav-btn-'+t);
-        if (btn) btn.className = 'pos-nav-btn' + (t==='customer' ? ' on' : '');
-      });
-      showProfile(c.id);
     }
 
     function updateCustomer(id) {
