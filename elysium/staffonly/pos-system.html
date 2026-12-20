@@ -72,6 +72,8 @@
 
     /* ── Layout：跟草稿的 .main 一致，置中滿版最大 1240px ── */
     .pos-main { max-width: 1240px; margin: 0 auto; padding: 1.3rem 1.5rem 4rem; display: flex; flex-direction: column; gap: 1.1rem; }
+    /* 營運台（候位中/座席區等五欄）專用加寬，離開營運台就移除這個 class 恢復原本寬度 */
+    .pos-main.pos-main-wide { max-width: 1760px; }
 
     .pos-search-wrap { padding: .9rem; border-bottom: 1px solid var(--border); }
     .pos-search-input {
@@ -194,6 +196,11 @@
     .chip.on { border-color: var(--gold); background: var(--gold-dim); color: var(--gold); }
     .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
 
+    .seg { display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: .5rem; }
+    .seg button { flex: 1; font-family: inherit; font-size: 12.5px; padding: .5rem; border: none; background: var(--card); color: var(--dim); cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; }
+    .seg button.on { background: var(--gold-dim); color: var(--gold); font-weight: 500; }
+    .seg button + button { border-left: 1px solid var(--border); }
+
     /* Table */
     .pos-table { width: 100%; border-collapse: collapse; font-size: 14px; }
     .pos-table th {
@@ -278,6 +285,12 @@
     .btn-green { background: #5aaa7a; color: #fff; }
     .btn-green:hover { background: #72c293; }
     .btn-sm { padding: .3rem .7rem; font-size: 13px; }
+
+    .fab { position: fixed; right: max(1.4rem, calc(env(safe-area-inset-right,0px) + 1.1rem)); bottom: 1.6rem; z-index: 30;
+      background: var(--gold); color: #fff; border: none; border-radius: 999px; padding: .85rem 1.3rem;
+      font-family: 'Noto Serif TC', serif; font-size: .9rem; letter-spacing: .05em; box-shadow: 0 4px 14px rgba(156,122,53,.4);
+      cursor: pointer; display: flex; align-items: center; gap: .4rem; }
+    .fab:hover { background: #c9a070; }
 
     /* Form */
     .pos-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
@@ -505,12 +518,21 @@
     .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 150; display: none; align-items: stretch; justify-content: flex-end; }
     .overlay.show { display: flex; }
     .panel { width: min(420px, 100%); background: var(--bg); border-left: 1px solid var(--border); padding: 1.2rem 1.3rem; overflow-y: auto; display: flex; flex-direction: column; gap: 1.4rem; }
+    /* new-visit-body 是「決定服務內容」面板動態塞內容的容器，裡面的 1/2/3 區塊也要照 .panel 的間距撐開 */
+    #new-visit-body { display: flex; flex-direction: column; gap: 1.4rem; }
     .panel-hdr { display: flex; align-items: center; justify-content: space-between; }
     .panel-title { font-family: 'Noto Serif TC', serif; font-size: 1.05rem; color: var(--gold); letter-spacing: .08em; }
     .panel-close { background: none; border: none; color: var(--dim); font-size: 1.1rem; line-height: 1; padding: .2rem; }
     .panel-close:hover { color: var(--text); }
     .step-lbl { font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-bottom: .5rem; display: flex; align-items: center; gap: .4rem; }
     .step-num { width: 18px; height: 18px; border-radius: 50%; background: var(--gold-dim); color: var(--gold); font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .pick-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .55rem; }
+    .pick-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 9px; padding: .75rem .7rem; cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; text-align: left; font-family: inherit; }
+    .pick-card:hover { border-color: var(--gold); }
+    .pick-card.on { border-color: var(--gold); background: var(--gold-dim); }
+    .pick-card.disabled { opacity: .4; cursor: url('../image/arr-cursors/arr-small-forbidden.cur'), not-allowed; }
+    .pick-card-name { font-size: .85rem; font-weight: 500; }
+    .pick-card-sub { font-size: 11.5px; color: var(--dim); margin-top: .15rem; }
     .panel-confirm { margin: auto -1.3rem -1.2rem; position: sticky; bottom: -1.2rem; background: var(--bg); border-top: 1px solid var(--border); padding: .85rem 1.3rem 1.2rem; display: flex; flex-direction: column; gap: .5rem; }
     .confirm-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); }
     .confirm-row b { color: var(--text); font-weight: 500; }
@@ -633,7 +655,7 @@
     .board-stat-tile.alert .board-stat-val { color: #a8703a; }
     .board-stat-lbl { font-size: 12.5px; color: var(--dim); letter-spacing: .04em; margin-top: .2rem; }
 
-    .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; align-items: start; }
+    .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; align-items: start; }
     @media (max-width: 860px) { .board { grid-template-columns: 1fr; } }
     .bcol { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
     .bcol-hdr { display: flex; align-items: center; justify-content: space-between; padding: 0 .2rem; }
@@ -802,6 +824,8 @@
 
   </div><!-- end pos-main -->
 
+  <button class="fab" id="fab-btn" onclick="openCheckin()">＋ 現場報到</button>
+
   <!-- 加時 Modal -->
   <div class="modal-overlay" id="modal-ot" onclick="if(event.target===this)closeModal('modal-ot')">
     <div class="modal-box" style="max-width:320px">
@@ -818,24 +842,36 @@
     </div>
   </div>
 
-  <!-- 打賞 Modal -->
-  <div class="modal-overlay" id="modal-tip" onclick="if(event.target===this)closeModal('modal-tip')">
-    <div class="modal-box" style="max-width:360px">
-      <div class="modal-title">新增打賞</div>
-      <div style="display:grid;gap:.85rem">
-        <div>
-          <div class="pos-label">金額 (Gil)</div>
-          <input id="tip-amount" type="number" class="pos-input" placeholder="打賞金額" min="1" style="width:100%">
-        </div>
-        <div>
-          <div class="pos-label">打賞給</div>
-          <div id="tip-to-wrap"></div>
-        </div>
+  <!-- 打賞 面板 -->
+  <div class="overlay" id="tip-overlay" onclick="if(event.target===this) closeTip()">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title">新增打賞</div>
+        <button class="panel-close" onclick="closeTip()">✕</button>
       </div>
-      <div class="modal-actions">
-        <button class="btn btn-outline" onclick="closeModal('modal-tip')">取消</button>
-        <button class="btn btn-gold" onclick="saveTip()">儲存</button>
+      <div>
+        <div class="step-lbl"><span class="step-num">1</span>金額 (Gil)</div>
+        <input id="tip-amount" type="number" min="1" placeholder="打賞金額" class="pos-input" style="width:100%" oninput="updateTipConfirm()">
       </div>
+      <div>
+        <div class="step-lbl"><span class="step-num">2</span>打賞給</div>
+        <div class="apostle-chips" id="tip-chips"></div>
+      </div>
+      <div class="panel-confirm">
+        <button class="btn-confirm" id="tip-confirm-btn" disabled onclick="confirmTip()">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 決定服務內容 面板（候位中「開始服務」） -->
+  <div class="overlay" id="new-overlay" onclick="if(event.target===this) closeNewVisitPanel()">
+    <div class="panel">
+      <div class="panel-hdr">
+        <div class="panel-title">決定服務內容</div>
+        <button class="panel-close" onclick="closeNewVisitPanel()">✕</button>
+      </div>
+      <div class="member-sub" id="new-visit-customer"></div>
+      <div id="new-visit-body"></div>
     </div>
   </div>
 
@@ -1072,6 +1108,7 @@
       const a = APOSTLES.find(x => x.name === name);
       return (a && a.rank === 'intern') ? 150000 : 200000;
     }
+    function svcPrice(id) { return SERVICES.find(s => s.id === id)?.price || 0; }
 
     // ────────────────────────────────────────────────────────────
     //  全域狀態
@@ -1342,28 +1379,40 @@
       showProfile(custId);
     }
 
+    let tipDraft = { to: null };
     function openAddTipModal(visitId, custId) {
-      _tipVisitId = visitId; _tipCustId = custId;
+      _tipVisitId = visitId; _tipCustId = custId; tipDraft = { to: null };
       document.getElementById('tip-amount').value = '';
-      const _tipStaff = photoStaff();
-      document.getElementById('tip-to-wrap').innerHTML = _tipStaff.length
-        ? `<select id="tip-to" class="pos-input" style="width:100%">
-            <option value="">選擇人員</option>
-            ${_tipStaff.map(a => `<option value="${esc(a.name)}">${esc(a.name)}${a.tag?' ('+a.tag+')':''}</option>`).join('')}
-           </select>`
-        : `<input id="tip-to" class="pos-input" placeholder="人員名稱" style="width:100%">`;
-      document.getElementById('modal-tip').classList.add('open');
+      const v = visits.find(x => x.id === visitId);
+      const staff = photoStaff();
+      const targets = v?.apostleName ? [{ name: v.apostleName }, ...staff.filter(a => a.name !== v.apostleName)] : staff;
+      document.getElementById('tip-chips').innerHTML = targets.map(a => `
+        <button class="chip" onclick="pickTipTarget('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}</button>
+      `).join('');
+      updateTipConfirm();
+      document.getElementById('tip-overlay').classList.add('show');
     }
-
-    async function saveTip() {
+    function closeTip() { document.getElementById('tip-overlay').classList.remove('show'); }
+    function pickTipTarget(name) {
+      tipDraft.to = name;
+      document.querySelectorAll('#tip-chips .chip').forEach(c => c.classList.toggle('on', c.textContent.trim().startsWith(name)));
+      updateTipConfirm();
+    }
+    function updateTipConfirm() {
+      const amount = parseInt(document.getElementById('tip-amount')?.value) || 0;
+      const btn = document.getElementById('tip-confirm-btn');
+      if (btn) btn.disabled = !(amount > 0 && tipDraft.to);
+    }
+    function confirmTip() {
       const amount = parseInt(document.getElementById('tip-amount').value) || 0;
-      const to     = document.getElementById('tip-to')?.value?.trim() || '';
-      if (!to || !amount) return alert('請填寫金額與受贈使徒');
+      if (!(amount > 0) || !tipDraft.to) return;
       const v = visits.find(x => x.id === _tipVisitId);
       if (!v) return;
-      await db.ref('visits/' + _tipVisitId + '/tips').set([...(v.tips||[]), { to, amount }]);
-      closeModal('modal-tip');
-      showProfile(_tipCustId);
+      v.tips = [...(v.tips||[]), { to: tipDraft.to, amount }];
+      save('pos_visits', visits);
+      closeTip();
+      if (currentNav === 'customer' && !activeId) showBoardPage();
+      else if (currentNav === 'customer' && activeId) showProfile(activeId);
     }
 
     // ── 今日開業狀態 ──
@@ -1402,14 +1451,6 @@
         || (v.services||[]).some(s => _NS.includes(s))
         || !!v.apostleName
         || (v.type === 'booked' && !['dining','checkin','pilgrim'].includes(v.mode));
-    }
-    function isEditableVisit(v) {
-      if (v.completedAt) return false;
-      const _NS = ['nomen30','photo','photo_sig'];
-      const m = v.mode || ((v.services||[]).some(s=>_NS.includes(s)) ? 'nomen' : 'dining');
-      if (!(m === 'nomen' || m === 'dining' || m === 'single')) return false;
-      if (v.type === 'booked') return true;
-      return v.date === getBusinessDate();
     }
     (function() {
       const w = ['日','一','二','三','四','五','六'];
@@ -1471,6 +1512,7 @@
     function showProfile(id) {
       const c = customers.find(x => x.id === id);
       if (!c) return;
+      document.getElementById('pos-main')?.classList.remove('pos-main-wide');
 
       const cv = visits.filter(v => v.customerId === id)
                        .sort((a,b) => b.createdAt.localeCompare(a.createdAt));
@@ -1595,7 +1637,6 @@
                     <div style="display:flex;gap:.35rem;margin-top:4px;flex-wrap:wrap">
                       ${v.date === _today && isNomenVisit && !visits.some(x=>x.customerId===v.customerId&&x.date===_today&&x.id!==v.id&&isNomenRecord(x)&&(x.time||'')>(v.time||'')) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="addOvertime('${v.id}')">加時</button>` : ''}
                       ${v.date === _today ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="openAddTipModal('${v.id}','${id}')">＋ 打賞</button>` : ''}
-                      ${isEditableVisit(v) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="openEditVisit('${v.id}','${id}')">編輯</button>` : ''}
                       ${v.date === _today ? `<button class="btn btn-sm" style="font-size:11px;padding:.15rem .45rem;color:var(--red);border:1px solid rgba(192,80,80,.35);background:rgba(192,80,80,.08)" onclick="deleteVisit('${v.id}','${id}')">刪除</button>` : ''}
                     </div>
                   </td>
@@ -1616,6 +1657,244 @@
     // ────────────────────────────────────────────────────────────
     let vs = {}; // visit state
 
+    // 候位中「開始服務」比照草稿 openNewVisit：一個面板選完服務項目／使徒／名痕加成，取代候位票
+    let nvQueueVisitId = null;
+    let nvDraft = { svc: [], aType: 'unspecified', apostle: null, eventId: '', photoExtras: [], photoExtraSigs: [] };
+    function maxPhotoExtra(apostleName) { return apostleName ? 2 : 3; }
+
+    function openNewVisitPanel(queueVisitId) {
+      const qv = visits.find(x => x.id === queueVisitId);
+      const c = qv && customers.find(x => x.id === qv.customerId);
+      if (!qv || !c) return;
+      nvQueueVisitId = queueVisitId;
+      nvDraft = { svc: ['wreath_walkin'], aType: 'unspecified', apostle: null, eventId: '', photoExtras: [], photoExtraSigs: [] };
+      document.getElementById('new-visit-customer').textContent = `${c.name} @${c.server}`;
+      document.getElementById('new-visit-body').innerHTML = `
+        <div>
+          <div class="step-lbl"><span class="step-num">1</span>服務項目</div>
+          <div class="pick-grid">
+            <button class="pick-card" id="nv-svc-nomen30" onclick="nvPickService('nomen30')">
+              <div class="pick-card-name">顯名儀</div><div class="pick-card-sub">15萬／20萬（依使徒）・召引</div>
+            </button>
+            <button class="pick-card" id="nv-svc-photo" onclick="nvPickService('photo')">
+              <div class="pick-card-name">交名留影</div><div class="pick-card-sub">${svcPrice('photo').toLocaleString()} Gil</div>
+            </button>
+            <button class="pick-card" id="nv-svc-photo_sig" onclick="nvPickService('photo_sig')">
+              <div class="pick-card-name">加簽名</div><div class="pick-card-sub" id="nv-svc-photo_sig-price">需先選交名留影</div>
+            </button>
+            <button class="pick-card" id="nv-svc-photo_extra" onclick="nvPickService('photo_extra')">
+              <div class="pick-card-name">多人合照</div><div class="pick-card-sub" id="nv-svc-photo_extra-price">需先選交名留影</div>
+            </button>
+            <button class="pick-card on" id="nv-svc-wreath_walkin" onclick="nvPickService('wreath_walkin')">
+              <div class="pick-card-name">現場座席</div><div class="pick-card-sub">${svcPrice('wreath_walkin').toLocaleString()} Gil・入場費</div>
+            </button>
+          </div>
+          <div id="nv-photo-extra-qty-row" style="display:none;align-items:center;gap:.6rem;margin-top:.6rem">
+            <span class="member-sub">多人合照人數</span>
+            <button class="btn" onclick="nvChangePhotoExtraQty(-1)">－</button>
+            <span id="nv-photo-extra-qty-val" style="min-width:1.3em;text-align:center">1</span>
+            <button class="btn" onclick="nvChangePhotoExtraQty(1)">＋</button>
+          </div>
+          <div id="nv-photo-extra-list" style="display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem"></div>
+        </div>
+
+        <div id="nv-apostle-step" style="display:none">
+          <div class="step-lbl"><span class="step-num">2</span>使徒指定方式</div>
+          <div class="seg">
+            <button class="on" id="nv-seg-unspec" onclick="nvSetAType('unspecified')">不指定</button>
+            <button id="nv-seg-spec" onclick="nvSetAType('specified')">指定</button>
+          </div>
+          <div class="member-sub" id="nv-apostle-hint" style="margin-bottom:.5rem"></div>
+          <div class="apostle-chips" id="nv-apostle-chips"></div>
+        </div>
+
+        <div>
+          <div class="step-lbl"><span class="step-num">3</span>名痕加成</div>
+          <div id="nv-promo-pick"></div>
+        </div>
+
+        <div class="panel-confirm">
+          <div class="confirm-row"><span>服務</span><b id="nv-confirm-svc">—</b></div>
+          <div class="confirm-row"><span>使徒</span><b id="nv-confirm-apostle">—</b></div>
+          <div class="confirm-row"><span>名痕倍率</span><b id="nv-confirm-promo">×1</b></div>
+          <div class="confirm-row" style="font-size:.95rem"><span>合計</span><b id="nv-confirm-amount" style="color:var(--gold)">—</b></div>
+          <button class="btn-confirm" id="nv-confirm-btn" onclick="confirmNewVisitPanel()">加入接待中</button>
+        </div>`;
+      nvRenderPromoPick();
+      nvSetAType('unspecified');
+      nvUpdatePhotoDeps();
+      nvUpdateConfirm();
+      document.getElementById('new-overlay').classList.add('show');
+    }
+    function closeNewVisitPanel() {
+      document.getElementById('new-overlay').classList.remove('show');
+      nvQueueVisitId = null;
+    }
+    // 加簽名／多人合照是交名留影的加購，沒選交名留影不能選這兩項；取消交名留影時一併取消
+    function nvUpdatePhotoDeps() {
+      const hasPhoto = nvDraft.svc.includes('photo');
+      ['photo_sig', 'photo_extra'].forEach(id => {
+        const btn = document.getElementById('nv-svc-' + id);
+        if (btn) { btn.classList.toggle('disabled', !hasPhoto); btn.disabled = !hasPhoto; }
+        const el = document.getElementById('nv-svc-' + id + '-price');
+        if (el) el.textContent = hasPhoto
+          ? (id === 'photo_extra' ? svcPrice(id).toLocaleString() + ' Gil／人' : svcPrice(id).toLocaleString() + ' Gil')
+          : '需先選交名留影';
+      });
+    }
+    function nvPickService(id) {
+      nvDraft.svc = nvDraft.svc.includes(id) ? nvDraft.svc.filter(s => s !== id) : [...nvDraft.svc, id];
+      if (id === 'photo' && !nvDraft.svc.includes('photo')) {
+        nvDraft.svc = nvDraft.svc.filter(s => s !== 'photo_sig' && s !== 'photo_extra');
+        nvDraft.photoExtras = []; nvDraft.photoExtraSigs = [];
+      }
+      ['nomen30', 'photo', 'photo_sig', 'photo_extra', 'wreath_walkin'].forEach(s => document.getElementById('nv-svc-' + s)?.classList.toggle('on', nvDraft.svc.includes(s)));
+      nvUpdatePhotoDeps();
+      const hasExtra = nvDraft.svc.includes('photo_extra');
+      document.getElementById('nv-photo-extra-qty-row').style.display = hasExtra ? 'flex' : 'none';
+      if (hasExtra) {
+        const n = Math.min(maxPhotoExtra(nvDraft.apostle), Math.max(1, nvDraft.photoExtras.length || 1));
+        nvDraft.photoExtras = Array.from({ length: n }, (_, i) => nvDraft.photoExtras[i] || '');
+        nvDraft.photoExtraSigs = Array.from({ length: n }, (_, i) => nvDraft.photoExtraSigs[i] || false);
+      } else {
+        nvDraft.photoExtras = []; nvDraft.photoExtraSigs = [];
+      }
+      document.getElementById('nv-photo-extra-qty-val').textContent = nvDraft.photoExtras.length || 1;
+      nvRenderPhotoExtraList();
+      const needsApostle = nvDraft.svc.includes('nomen30');
+      document.getElementById('nv-apostle-step').style.display = needsApostle ? '' : 'none';
+      if (!needsApostle) { nvDraft.aType = 'unspecified'; nvDraft.apostle = null; }
+      nvUpdateConfirm();
+    }
+    function nvChangePhotoExtraQty(d) {
+      const n = Math.min(maxPhotoExtra(nvDraft.apostle), Math.max(1, nvDraft.photoExtras.length + d));
+      nvDraft.photoExtras = Array.from({ length: n }, (_, i) => nvDraft.photoExtras[i] || '');
+      nvDraft.photoExtraSigs = Array.from({ length: n }, (_, i) => nvDraft.photoExtraSigs[i] || false);
+      document.getElementById('nv-photo-extra-qty-val').textContent = n;
+      nvRenderPhotoExtraList();
+      nvUpdateConfirm();
+    }
+    function nvRenderPhotoExtraList() {
+      const el = document.getElementById('nv-photo-extra-list');
+      if (!el) return;
+      const staff = photoStaff();
+      el.innerHTML = nvDraft.photoExtras.map((name, i) => `
+        <div>
+          ${staff.length
+            ? `<select class="pos-select" style="width:100%;font-size:13px" onchange="nvDraft.photoExtras[${i}]=this.value">
+                <option value="">合照對象 ${i+1}（選擇另一位使徒／引路人）</option>
+                ${staff.map(a => `<option value="${esc(a.name)}"${name===a.name?' selected':''}>${esc(a.name)}${a.tag?' （'+a.tag+'）':''}</option>`).join('')}
+               </select>`
+            : `<input class="pos-input" style="width:100%;font-size:13px" placeholder="合照對象 ${i+1}" value="${esc(name)}" oninput="nvDraft.photoExtras[${i}]=this.value">`
+          }
+          <div style="margin-top:.3rem">
+            <input type="checkbox" class="pos-check" id="nv-photo-sig-${i}" ${nvDraft.photoExtraSigs[i]?'checked':''} onchange="nvDraft.photoExtraSigs[${i}]=this.checked;nvUpdateConfirm()">
+            <label class="pos-check-lbl" for="nv-photo-sig-${i}">加簽名 +20,000 Gil</label>
+          </div>
+        </div>`).join('');
+    }
+    function nvSetAType(t) {
+      nvDraft.aType = t;
+      nvDraft.apostle = null;
+      document.getElementById('nv-seg-unspec').classList.toggle('on', t === 'unspecified');
+      document.getElementById('nv-seg-spec').classList.toggle('on', t === 'specified');
+      document.getElementById('nv-apostle-hint').textContent = t === 'unspecified'
+        ? '客人沒有指定，但如果現在就知道由誰服務，可以直接選；不選的話會先進「待分配使徒」'
+        : '客人指定了使徒，請選擇是哪一位';
+      nvRenderApostleChips();
+      nvUpdateConfirm();
+    }
+    function nvRenderApostleChips() {
+      const summonable = APOSTLES.filter(a => a.tag !== '銀紗使' && a.tag !== '引路人');
+      document.getElementById('nv-apostle-chips').innerHTML = summonable.map(a => `
+        <button class="chip ${nvDraft.apostle===a.name?'on':''}" onclick="nvPickApostle('${esc(a.name)}')"><span class="chip-dot"></span>${esc(a.name)}<span style="color:var(--dim);font-size:11px">${a.tag?esc(a.tag)+'・':''}${nvDraft.svc.includes('nomen30') ? nomenPrice(a.name).toLocaleString() : ''}</span></button>
+      `).join('');
+    }
+    function nvPickApostle(name) {
+      nvDraft.apostle = (nvDraft.aType === 'unspecified' && nvDraft.apostle === name) ? null : name;
+      if (nvDraft.svc.includes('photo_extra')) {
+        const n = Math.min(maxPhotoExtra(nvDraft.apostle), nvDraft.photoExtras.length);
+        nvDraft.photoExtras = nvDraft.photoExtras.slice(0, n).map(x => x === nvDraft.apostle ? '' : x);
+        nvDraft.photoExtraSigs = nvDraft.photoExtraSigs.slice(0, n);
+        document.getElementById('nv-photo-extra-qty-val').textContent = n || 1;
+        nvRenderPhotoExtraList();
+      }
+      nvRenderApostleChips();
+      nvUpdateConfirm();
+    }
+    function nvRenderPromoPick() {
+      const active = getActiveEvents();
+      const base = `<button class="chip ${!nvDraft.eventId?'on':''}" onclick="nvPickPromo('')"><span class="chip-dot"></span>無活動（×1）</button>`;
+      const rest = active.map(e => `<button class="chip ${nvDraft.eventId===e.id?'on':''}" onclick="nvPickPromo('${e.id}')"><span class="chip-dot"></span>${esc(e.name)}<span style="color:var(--dim);font-size:11px">×${e.multiplier}</span></button>`).join('');
+      document.getElementById('nv-promo-pick').innerHTML = `<div class="apostle-chips">${base}${rest}</div>`;
+    }
+    function nvPickPromo(id) { nvDraft.eventId = id; nvRenderPromoPick(); nvUpdateConfirm(); }
+    function nvSvcTotal() {
+      let t = nvDraft.svc.filter(id => id !== 'photo_extra').reduce((s, id) => s + (id === 'nomen30' ? nomenPrice(nvDraft.apostle) : svcPrice(id)), 0);
+      t += nvDraft.photoExtras.length * svcPrice('photo_extra');
+      t += nvDraft.photoExtraSigs.filter(Boolean).length * 20000;
+      return t;
+    }
+    function nvUpdateConfirm() {
+      const LABEL = { nomen30: '顯名儀', photo: '交名留影', photo_sig: '加簽名', photo_extra: '多人合照', wreath_walkin: '現場座席' };
+      const parts = nvDraft.svc.map(id => id === 'photo_extra' ? `多人合照×${nvDraft.photoExtras.length||1}` : LABEL[id]);
+      document.getElementById('nv-confirm-svc').textContent = parts.length ? parts.join('、') : '純用餐（不加購服務）';
+      const needsApostle = nvDraft.svc.includes('nomen30');
+      const apostleTxt = !needsApostle ? '（無需使徒）' : nvDraft.apostle ? nvDraft.apostle : nvDraft.aType === 'specified' ? '尚未選擇' : '不指定（待分配）';
+      document.getElementById('nv-confirm-apostle').textContent = apostleTxt;
+      const ok = !needsApostle || nvDraft.aType === 'unspecified' || !!nvDraft.apostle;
+      document.getElementById('nv-confirm-btn').disabled = !ok;
+      const ev = getActiveEvents().find(e => e.id === nvDraft.eventId);
+      document.getElementById('nv-confirm-promo').textContent = '×' + (ev ? ev.multiplier : 1);
+      document.getElementById('nv-confirm-amount').textContent = nvSvcTotal().toLocaleString() + ' Gil';
+    }
+    function confirmNewVisitPanel() {
+      const qv = visits.find(x => x.id === nvQueueVisitId);
+      if (!qv) return;
+      const needsApostle = nvDraft.svc.includes('nomen30');
+      const apostleKnown = !needsApostle || !!nvDraft.apostle;
+      const services = [...nvDraft.svc.filter(id => id !== 'photo_extra'), ...nvDraft.photoExtras.map(() => 'photo_extra')];
+      const mode = needsApostle ? 'nomen' : (nvDraft.svc.includes('photo') ? 'single' : 'dining');
+      const svcTotal = nvSvcTotal();
+      const ev = getActiveEvents().find(e => e.id === nvDraft.eventId);
+      const mult = ev ? ev.multiplier : 1;
+      const v = {
+        id: 'v_' + Date.now(),
+        customerId: qv.customerId,
+        mode,
+        date: qv.date,
+        time: qv.time,
+        type: 'walkin',
+        groupId: qv.groupId || null,
+        apostleType: nvDraft.aType,
+        apostleName: nvDraft.apostle || '',
+        apostleTag: APOSTLES.find(a => a.name === nvDraft.apostle)?.tag || '',
+        services,
+        orders: [],
+        servicesTotal: svcTotal,
+        ordersTotal: 0,
+        total: svcTotal,
+        pointsEarned: services.includes('nomen30') ? mult : 0,
+        pointMultiplier: mult,
+        eventId: nvDraft.eventId || '',
+        eventName: ev ? ev.name : '',
+        notes: '',
+        photoExtras: nvDraft.photoExtras.filter(n => n),
+        photoExtraSigs: nvDraft.photoExtraSigs.map((sig, i) => sig && !!nvDraft.photoExtras[i]),
+        tips: [],
+        createdAt: new Date().toISOString(),
+        startedAt: apostleKnown ? Date.now() : null,
+        completedAt: null,
+      };
+      const c = customers.find(x => x.id === qv.customerId);
+      visits.push(v);
+      visits.splice(visits.indexOf(qv), 1);
+      if (c) c.pointsTotal = (c.pointsTotal || 0) + v.pointsEarned;
+      save('pos_visits', visits);
+      if (c) save('pos_customers', customers);
+      closeNewVisitPanel();
+      showBoardPage();
+    }
     function showNewVisit(id, mode = 'nomen') {
       const c = customers.find(x => x.id === id);
       if (!c) return;
@@ -1683,11 +1962,11 @@
             <div class="field-full" id="apostle-field">
               <label class="pos-lbl" id="apostle-field-label">指定使徒</label>
               ${(() => { const summonable = APOSTLES.filter(a => a.tag !== '銀紗使' && a.tag !== '引路人'); return summonable.length
-                ? `<select class="pos-select" id="v-apostle" onchange="updateSpecialMenu();updateCost()">
+                ? `<select class="pos-select" id="v-apostle" onchange="updateCost()">
                     <option value="">選擇使徒</option>
                     ${summonable.map(a => `<option value="${esc(a.name)}">${esc(a.name)}${a.tag?' （'+a.tag+'）':''}</option>`).join('')}
                   </select>`
-                : `<input class="pos-input" id="v-apostle" type="text" placeholder="填入使徒名稱" oninput="updateSpecialMenu();updateCost()">`; })()}
+                : `<input class="pos-input" id="v-apostle" type="text" placeholder="填入使徒名稱" oninput="updateCost()">`; })()}
             </div>
           </div>
         </div>
@@ -1727,28 +2006,7 @@
           </div>
         </div>
         ` : isDining ? `
-        <div class="pos-card">
-          <div class="pos-card-title">菜單餐點</div>
-          <div class="menu-grid">
-            ${vs.orders.map((m, i) => `
-            <div class="menu-item" id="mi-${m.id}">
-              <div class="menu-item-name">${m.name}${m.sub ? `<div style="font-size:11px;color:var(--dim);margin-top:.1rem">${m.sub}</div>` : ''}</div>
-              <div class="menu-item-price">${m.price.toLocaleString()} Gil</div>
-              <div class="qty-row">
-                <button class="qty-btn" onclick="changeQty(${i},-1)">−</button>
-                <span class="qty-val" id="qty-${m.id}">0</span>
-                <button class="qty-btn" onclick="changeQty(${i},1)">＋</button>
-              </div>
-            </div>`).join('')}
-          </div>
-        </div>
-        <div class="pos-card">
-          <div class="pos-card-title" style="cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer;display:flex;justify-content:space-between;align-items:center" onclick="toggleSpecialMenu()">
-            <span>心像殘響</span>
-            <span id="special-menu-chevron" style="font-size:11px;color:var(--dim);transition:transform .2s;transform:rotate(180deg)">▼</span>
-          </div>
-          <div id="special-menu-list" class="menu-grid"></div>
-        </div>
+        <div class="hint" style="font-size:13px;color:var(--dim);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:.65rem .9rem">純用餐只收入場費，建立後請到接待中卡片用「點餐」加點。</div>
         ` : isSingle ? `
         <input type="hidden" id="v-date" value="${today}">
         <input type="hidden" id="v-time" value="">
@@ -1822,7 +2080,6 @@
       if (isDining) { const _t = document.getElementById('v-time'); if (_t) _t.value = _nowStr; }
       if (isNomen) toggleSvc('nomen30');
       updateCost();
-      if (isDining) updateSpecialMenu();
     }
 
     const BOOKED_TIMES = ['22:00','22:30','23:00','23:30','00:00','00:30'];
@@ -1904,41 +2161,6 @@
       return 'var(--sin)'; // 食罪、監禮者 等
     }
 
-    function toggleSpecialMenu() {
-      const list = document.getElementById('special-menu-list');
-      const chevron = document.getElementById('special-menu-chevron');
-      if (!list) return;
-      const open = list.style.display !== 'none';
-      list.style.display = open ? 'none' : '';
-      if (chevron) chevron.style.transform = open ? '' : 'rotate(180deg)';
-    }
-
-    function updateSpecialMenu() {
-      const list = document.getElementById('special-menu-list');
-      if (!list) return;
-      list.innerHTML = vs.specialOrders.map((m, idx) => `
-        <div class="menu-item${m.qty>0?' on':''}" id="smi-${m.id}">
-          <div class="menu-item-name">${esc(m.name)}<div style="font-size:11px;color:var(--dim);margin-top:.1rem">${esc(m.forName)}${m.forTag?'・'+esc(m.forTag):''}</div></div>
-          <div class="menu-item-price">${m.price.toLocaleString()} Gil</div>
-          <div class="qty-row">
-            <button class="qty-btn" onclick="changeSpecialQty(${idx},-1)">−</button>
-            <span class="qty-val" id="sqty-${m.id}">${m.qty}</span>
-            <button class="qty-btn" onclick="changeSpecialQty(${idx},1)">＋</button>
-          </div>
-        </div>`).join('');
-    }
-
-    function changeSpecialQty(idx, delta) {
-      const m = vs.specialOrders[idx];
-      if (!m) return;
-      m.qty = Math.max(0, (m.qty||0) + delta);
-      const qEl = document.getElementById('sqty-'+m.id);
-      const mEl = document.getElementById('smi-'+m.id);
-      if (qEl) qEl.textContent = m.qty;
-      if (mEl) mEl.className = 'menu-item' + (m.qty>0?' on':'');
-      updateCost();
-    }
-
     function toggleSvc(id) {
       const i = vs.services.indexOf(id);
       if (i===-1) vs.services.push(id);
@@ -1990,16 +2212,6 @@
             <label class="pos-check-lbl" for="photo-sig-${i}">加簽名 +20,000 Gil</label>
           </div>
         </div>`).join('');
-    }
-
-    function changeQty(idx, delta) {
-      const m = vs.orders[idx];
-      m.qty = Math.max(0, (m.qty||0) + delta);
-      const qEl = document.getElementById('qty-'+m.id);
-      const mEl = document.getElementById('mi-'+m.id);
-      if (qEl) qEl.textContent = m.qty;
-      if (mEl) mEl.className = 'menu-item' + (m.qty>0?' on':'');
-      updateCost();
     }
 
     function selectEvent(eid) {
@@ -2103,109 +2315,6 @@
       save('pos_customers', customers);
       renderSidebar();
       selectCustomer(id);
-    }
-
-    function openEditVisit(visitId, custId) {
-      const v = visits.find(x => x.id === visitId);
-      const c = customers.find(x => x.id === custId);
-      if (!v || !c) return;
-
-      const editMode = (v.mode === 'checkin' || v.mode === 'pilgrim') ? 'pilgrim'
-        : v.mode === 'single' ? 'single'
-        : isNomenRecord(v) ? 'nomen' : 'dining';
-      showNewVisit(custId, editMode);
-      vs._editId    = visitId;
-      vs._oldPoints = v.pointsEarned || 0;
-
-      // 標題與按鈕文字
-      const titleEl = document.getElementById('visit-form-title');
-      if (titleEl) titleEl.textContent = `編輯${editMode === 'nomen' ? '召引' : editMode === 'single' ? '單點' : '餐點'}紀錄 — ${c.name}`;
-      const confirmBtn = document.getElementById('visit-form-confirm');
-      if (confirmBtn) confirmBtn.textContent = '更新記錄';
-
-      // 日期
-      const hiddenDate = document.getElementById('v-date');
-      const dateTxt    = document.getElementById('v-date-txt');
-      if (hiddenDate) hiddenDate.value = v.date;
-      if (dateTxt)    dateTxt.textContent = v.date || '';
-
-      vs.type = v.type || 'walkin';
-      if (editMode === 'nomen') setAType(v.apostleType || 'specified');
-
-      // 場次時間
-      if (v.type === 'walkin' && v.time) {
-        const [hh, mm] = v.time.split(':');
-        _vt.h = parseInt(hh); _vt.m = parseInt(mm);
-        _vtHIdx = Math.max(0, VT_HOURS.indexOf(_vt.h) >= 0 ? VT_HOURS.indexOf(_vt.h) : 0);
-        _vtMDrum = _vt.m >= 0 ? _vt.m : 0;
-        const hDrum = document.getElementById('vt-h-drum');
-        const mDrum = document.getElementById('vt-m-drum');
-        const hn = VT_HOURS.length;
-        if (hDrum) {
-          hDrum.children[0].textContent = String(VT_HOURS[(_vtHIdx-1+hn)%hn]).padStart(2,'0');
-          hDrum.children[1].value       = String(VT_HOURS[_vtHIdx]).padStart(2,'0');
-          hDrum.children[2].textContent = String(VT_HOURS[(_vtHIdx+1)%hn]).padStart(2,'0');
-        }
-        if (mDrum) {
-          mDrum.children[0].textContent = String((_vtMDrum-1+60)%60).padStart(2,'0');
-          mDrum.children[1].value       = String(_vtMDrum).padStart(2,'0');
-          mDrum.children[2].textContent = String((_vtMDrum+1)%60).padStart(2,'0');
-        }
-        const hidden = document.getElementById('v-time');
-        if (hidden) hidden.value = v.time;
-      } else {
-        const timeEl = document.getElementById('v-time');
-        if (timeEl) timeEl.value = v.time || '';
-      }
-
-      // 使徒
-      const apostleEl = document.getElementById('v-apostle');
-      if (apostleEl) { apostleEl.value = v.apostleName || ''; apostleEl.dispatchEvent(new Event('change')); }
-
-      // 服務項目（先清除自動預選的項目，再套用原始資料）
-      ['wreath_booked', 'wreath_walkin', 'nomen30'].forEach(w => {
-        if (vs.services.includes(w) && !(v.services || []).includes(w)) {
-          vs.services.splice(vs.services.indexOf(w), 1);
-          const el = document.getElementById('svc-' + w);
-          if (el) el.className = 'svc-item';
-        }
-      });
-      vs.photoExtras = [...(v.photoExtras || [])];
-      vs.photoExtraSigs = [...(v.photoExtraSigs || [])].concat(
-        Array(Math.max(0, (v.photoExtras||[]).length - (v.photoExtraSigs||[]).length)).fill(false)
-      );
-      (v.photoExtras || []).forEach(() => vs.services.push('photo_extra'));
-      renderPhotoExtras();
-      (v.services || []).filter(s => s !== 'photo_extra').forEach(sid => {
-        if (!vs.services.includes(sid)) toggleSvc(sid);
-      });
-
-      // 點餐（一般菜單）
-      (v.orders || []).filter(o => !o.special).forEach(o => {
-        const idx = vs.orders.findIndex(m => m.name === o.name);
-        if (idx < 0) return;
-        vs.orders[idx].qty = o.qty;
-        const qEl = document.getElementById('qty-' + vs.orders[idx].id);
-        const mEl = document.getElementById('mi-'  + vs.orders[idx].id);
-        if (qEl) qEl.textContent = o.qty;
-        if (mEl) mEl.className = 'menu-item' + (o.qty > 0 ? ' on' : '');
-      });
-
-      // 指名菜單
-      (v.orders || []).filter(o => o.special).forEach(o => {
-        const idx = (vs.specialOrders || []).findIndex(m => m.name === o.name && m.forName === o.forName);
-        if (idx >= 0) vs.specialOrders[idx].qty = o.qty;
-      });
-      updateSpecialMenu();
-
-      // 活動
-      if (v.eventId) selectEvent(v.eventId);
-
-      // 備註
-      const notesEl = document.getElementById('v-notes');
-      if (notesEl) notesEl.value = v.notes || '';
-
-      updateCost();
     }
 
     // ────────────────────────────────────────────────────────────
@@ -2734,7 +2843,7 @@
     }
     // 已完成卡片顯示實際結束時間／服務時長（completedAt 本來就有存，只是沒顯示出來）
     function boardEndedInfo(v) {
-      if (!v.completedAt) return '';
+      if (!v.completedAt || v.mode !== 'nomen') return '';
       const end = new Date(v.completedAt);
       const endStr = `${String(end.getHours()).padStart(2,'0')}:${String(end.getMinutes()).padStart(2,'0')}`;
       const durTxt = v.startedAt ? `（服務約 ${Math.max(0, Math.round((v.completedAt - v.startedAt) / 60000))} 分鐘）` : '';
@@ -2785,6 +2894,7 @@
 
     function showBoardPage() {
       activeId = null;
+      document.getElementById('pos-main')?.classList.add('pos-main-wide');
       const today = getBusinessDate();
       const tv = visits.filter(v => v.date === today);
       const queue = tv.filter(v => v.mode === 'checkin');
@@ -2792,6 +2902,8 @@
       const pending = tv.filter(v => (v.mode === 'nomen' || v.mode === 'pilgrim') && !v.startedAt && !v.completedAt);
       const rest = tv.filter(v => v.mode !== 'checkin' && !pending.includes(v));
       const serving = rest.filter(v => v.startedAt && !v.completedAt);
+      const servingNomen = serving.filter(v => v.mode === 'nomen');
+      const servingSeat = serving.filter(v => v.mode !== 'nomen');
       const done = rest.filter(v => !serving.includes(v));
 
       // 訂單一律依場次時間排序，最早的在最上面（場次橫跨午夜，不能直接字串排序）
@@ -2813,12 +2925,7 @@
           ${boardGroupBadge(v)}
           <div class="vcard-foot">
             <div class="vcard-need-txt" style="color:var(--dim)">尚未決定服務</div>
-          </div>
-          <div class="vcard-foot" style="margin-top:.5rem;flex-wrap:wrap;gap:.3rem">
-            ${boardGroupBtn(v)}
-            <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','nomen')">召引</button>
-            <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','dining')">餐點</button>
-            <button class="btn btn-outline btn-sm" onclick="showNewVisit('${v.customerId}','single')">單點</button>
+            <button class="btn-assign" onclick="openNewVisitPanel('${v.id}')">開始服務</button>
           </div>
         </div>`).join('');
 
@@ -2906,9 +3013,6 @@
         <div class="board-wrap">
           <div style="display:flex;align-items:center;justify-content:space-between">
             <span style="font-family:'Noto Serif TC',serif;font-size:1rem;letter-spacing:.2em;color:var(--gold)">營運台</span>
-            <div style="display:flex;gap:.5rem">
-              <button class="btn btn-gold" onclick="openCheckin()">＋ 現場報到</button>
-            </div>
           </div>
           <div class="board-stats">
             <div class="board-stat-tile"><div class="board-stat-val">${tv.length}</div><div class="board-stat-lbl">今日到訪</div></div>
@@ -2924,8 +3028,12 @@
               <div class="bcol-body">${renderPending(pending)}</div>
             </div>
             <div class="bcol serve">
-              <div class="bcol-hdr"><div class="bcol-title"><span class="bcol-dot"></span>接待中</div><div class="bcol-count">${serving.length}</div></div>
-              <div class="bcol-body">${renderServing(serving)}</div>
+              <div class="bcol-hdr"><div class="bcol-title"><span class="bcol-dot"></span>接待中</div><div class="bcol-count">${servingNomen.length}</div></div>
+              <div class="bcol-body">${renderServing(servingNomen)}</div>
+            </div>
+            <div class="bcol serve">
+              <div class="bcol-hdr"><div class="bcol-title"><span class="bcol-dot"></span>座席區</div><div class="bcol-count">${servingSeat.length}</div></div>
+              <div class="bcol-body">${renderServing(servingSeat)}</div>
             </div>
             <div class="bcol done">
               <div class="bcol-hdr"><div class="bcol-title"><span class="bcol-dot"></span>今日已完成</div><div class="bcol-count">${done.length}</div></div>
@@ -3046,55 +3154,157 @@
     }
 
     // ────────────────────────────────────────────────────────────
-    //  點餐（接待中快速加點，比照草稿：菜單＋隱藏菜單心像殘響，送出後併入 orders，不影響既有送餐狀態）
+    //  點餐（接待中快速加點＋加購交名留影/加簽名/多人合照，比照草稿的兩步設計；
+    //  菜單送出後併入 orders 不影響既有送餐狀態，服務加購則直接覆寫 v.services 裡 photo 相關的部分）
     // ────────────────────────────────────────────────────────────
-    let _orderPanelVisitId = null, _orderPanelDraft = [];
+    let _orderPanelVisitId = null, _orderPanelDraft = [], _orderPanelSvc = null;
     function openOrderPanel(visitId) {
       const v = visits.find(x => x.id === visitId);
       if (!v) return;
       _orderPanelVisitId = visitId;
       _orderPanelDraft = [...MENU_ITEMS, ...getSpecialMenu()].map(m => ({ ...m, qty: 0 }));
+      _orderPanelSvc = {
+        services: (v.services || []).filter(sid => sid === 'photo' || sid === 'photo_sig'),
+        photoExtras: [...(v.photoExtras || [])],
+        photoExtraSigs: [...(v.photoExtraSigs || [])],
+      };
       document.body.insertAdjacentHTML('beforeend', `
-        <div class="bpanel-overlay show" id="order-panel-overlay" onclick="if(event.target===this) closeOrderPanel()">
-          <div class="bpanel">
-            <div class="bpanel-hdr"><div class="bpanel-title">點餐</div><button class="bpanel-close" onclick="closeOrderPanel()">✕</button></div>
+        <div class="overlay show" id="order-panel-overlay" onclick="if(event.target===this) closeOrderPanel()">
+          <div class="panel">
+            <div class="panel-hdr"><div class="panel-title">點餐</div><button class="panel-close" onclick="closeOrderPanel()">✕</button></div>
             <div>
-              <div class="bstep-lbl"><span class="bstep-num">1</span>菜單餐點</div>
+              <div class="step-lbl"><span class="step-num">1</span>其他服務加購</div>
+              <div class="pick-grid" style="margin-bottom:1rem">
+                <button class="pick-card" id="order-svc-photo" onclick="toggleOrderPanelSvc('photo')">
+                  <div class="pick-card-name">交名留影</div><div class="pick-card-sub">${svcPrice('photo').toLocaleString()} Gil</div>
+                </button>
+                <button class="pick-card" id="order-svc-photo_sig" onclick="toggleOrderPanelSvc('photo_sig')">
+                  <div class="pick-card-name">加簽名</div><div class="pick-card-sub" id="order-svc-photo_sig-price">需先選交名留影</div>
+                </button>
+                <button class="pick-card" id="order-svc-photo_extra" onclick="toggleOrderPanelSvc('photo_extra')">
+                  <div class="pick-card-name">多人合照</div><div class="pick-card-sub" id="order-svc-photo_extra-price">需先選交名留影</div>
+                </button>
+              </div>
+              <div id="order-photo-extra-qty-row" style="display:none;align-items:center;gap:.6rem;margin:-.5rem 0 1rem">
+                <span class="member-sub">多人合照人數</span>
+                <button class="btn" onclick="changeOrderPanelPhotoExtra(-1)">－</button>
+                <span id="order-photo-extra-qty" style="min-width:1.3em;text-align:center">0</span>
+                <button class="btn" onclick="changeOrderPanelPhotoExtra(1)">＋</button>
+              </div>
+              <div id="order-photo-extra-selectors" style="display:flex;flex-direction:column;gap:.4rem;margin:-.5rem 0 1rem"></div>
+            </div>
+            <div>
+              <div class="step-lbl"><span class="step-num">2</span>菜單餐點</div>
               <div id="order-panel-menu" style="display:flex;flex-direction:column;gap:.3rem"></div>
             </div>
-            <div class="bpanel-confirm">
-              <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dim)"><span>點餐小計</span><b id="order-panel-subtotal" style="color:var(--text)">0 Gil</b></div>
-              <button class="btn btn-gold" onclick="confirmOrderPanel()">完成點餐</button>
+            <div class="panel-confirm">
+              <div class="confirm-row"><span>服務加購</span><b id="order-panel-svc-subtotal">0 Gil</b></div>
+              <div class="confirm-row"><span>點餐小計</span><b id="order-panel-subtotal">0 Gil</b></div>
+              <button class="btn-confirm" onclick="confirmOrderPanel()">完成點餐</button>
             </div>
           </div>
         </div>`);
+      updateOrderPanelPhotoDeps();
+      renderOrderPanelSvc();
       renderOrderPanelMenu();
     }
-    function closeOrderPanel() { document.getElementById('order-panel-overlay')?.remove(); _orderPanelVisitId = null; }
+    function closeOrderPanel() { document.getElementById('order-panel-overlay')?.remove(); _orderPanelVisitId = null; _orderPanelSvc = null; }
+    // 加簽名／多人合照是交名留影的加購，沒選交名留影不能選這兩項；取消交名留影時一併取消（比照草稿）
+    function updateOrderPanelPhotoDeps() {
+      const hasPhoto = _orderPanelSvc.services.includes('photo');
+      ['photo_sig', 'photo_extra'].forEach(id => {
+        const btn = document.getElementById('order-svc-' + id);
+        if (btn) { btn.classList.toggle('disabled', !hasPhoto); btn.disabled = !hasPhoto; }
+        const el = document.getElementById('order-svc-' + id + '-price');
+        if (el) el.textContent = hasPhoto
+          ? (id === 'photo_extra' ? svcPrice(id).toLocaleString() + ' Gil／人' : svcPrice(id).toLocaleString() + ' Gil')
+          : '需先選交名留影';
+      });
+    }
+    function toggleOrderPanelSvc(id) {
+      if (id === 'photo_extra') {
+        const next = _orderPanelSvc.photoExtras.length > 0 ? 0 : 1;
+        _orderPanelSvc.photoExtras = next ? [''] : [];
+        _orderPanelSvc.photoExtraSigs = next ? [false] : [];
+      } else {
+        const i = _orderPanelSvc.services.indexOf(id);
+        if (i === -1) _orderPanelSvc.services.push(id);
+        else _orderPanelSvc.services.splice(i, 1);
+      }
+      if (id === 'photo' && !_orderPanelSvc.services.includes('photo')) {
+        _orderPanelSvc.services = _orderPanelSvc.services.filter(s => s !== 'photo_sig');
+        _orderPanelSvc.photoExtras = [];
+        _orderPanelSvc.photoExtraSigs = [];
+      }
+      updateOrderPanelPhotoDeps();
+      renderOrderPanelSvc();
+      renderOrderPanelMenu();
+    }
+    function changeOrderPanelPhotoExtra(delta) {
+      const count = _orderPanelSvc.photoExtras.length;
+      const next = Math.max(0, count + delta);
+      if (next > count) {
+        _orderPanelSvc.photoExtras.push('');
+        _orderPanelSvc.photoExtraSigs.push(false);
+      } else if (next < count) {
+        _orderPanelSvc.photoExtras.pop();
+        _orderPanelSvc.photoExtraSigs.pop();
+      }
+      renderOrderPanelSvc();
+      renderOrderPanelMenu();
+    }
+    function renderOrderPanelSvc() {
+      document.getElementById('order-svc-photo').classList.toggle('on', _orderPanelSvc.services.includes('photo'));
+      document.getElementById('order-svc-photo_sig').classList.toggle('on', _orderPanelSvc.services.includes('photo_sig'));
+      const count = _orderPanelSvc.photoExtras.length;
+      document.getElementById('order-photo-extra-qty').textContent = count || 1;
+      document.getElementById('order-svc-photo_extra').classList.toggle('on', count > 0);
+      document.getElementById('order-photo-extra-qty-row').style.display = count > 0 ? 'flex' : 'none';
+      const _pstaff = photoStaff();
+      document.getElementById('order-photo-extra-selectors').innerHTML = _orderPanelSvc.photoExtras.map((name, i) => `
+        <div>
+          ${_pstaff.length
+            ? `<select class="pos-select" style="width:100%;font-size:13px" onchange="_orderPanelSvc.photoExtras[${i}]=this.value">
+                <option value="">請選擇人員</option>
+                ${_pstaff.map(a => `<option value="${esc(a.name)}"${name===a.name?' selected':''}>${esc(a.name)}${a.tag?' （'+a.tag+'）':''}</option>`).join('')}
+               </select>`
+            : `<input class="pos-input" style="width:100%;font-size:13px" type="text" placeholder="使徒 / 引路人名稱" value="${esc(name)}" oninput="_orderPanelSvc.photoExtras[${i}]=this.value">`
+          }
+          <div style="margin-top:.35rem">
+            <input type="checkbox" class="pos-check" id="order-photo-sig-${i}" ${_orderPanelSvc.photoExtraSigs[i]?'checked':''} onchange="_orderPanelSvc.photoExtraSigs[${i}]=this.checked;renderOrderPanelMenu()">
+            <label class="pos-check-lbl" for="order-photo-sig-${i}">加簽名 +20,000 Gil</label>
+          </div>
+        </div>`).join('');
+    }
     function changeOrderPanelQty(i, d) {
       _orderPanelDraft[i].qty = Math.max(0, _orderPanelDraft[i].qty + d);
       renderOrderPanelMenu();
     }
     function renderOrderPanelMenu() {
       const row = (m, i) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem 0">
-          <div style="min-width:0">
-            <div style="font-size:14px">${esc(m.name)} ${m.price.toLocaleString()} Gil${m.forName ? ` <span style="color:var(--dim);font-size:12px">（${esc(m.forName)}）</span>` : ''}</div>
+        <div class="member-row" style="cursor:default">
+          <div>
+            <div class="member-name">${esc(m.name)}${m.forName ? ` <span class="promo-sub" style="display:inline">（${esc(m.forName)}）</span>` : ''}</div>
+            <div class="member-sub">${m.price.toLocaleString()} Gil</div>
           </div>
-          <div style="display:flex;align-items:center;gap:.5rem;flex-shrink:0">
-            <button class="btn btn-outline btn-sm" onclick="changeOrderPanelQty(${i},-1)">－</button>
-            <span style="min-width:1.3em;text-align:center">${m.qty}</span>
-            <button class="btn btn-outline btn-sm" onclick="changeOrderPanelQty(${i},1)">＋</button>
+          <div style="display:flex;align-items:center;gap:.6rem">
+            <button class="btn" style="padding:.25rem .6rem" onclick="changeOrderPanelQty(${i},-1)">－</button>
+            <span style="min-width:1.3em;text-align:center;font-variant-numeric:tabular-nums">${m.qty}</span>
+            <button class="btn" style="padding:.25rem .6rem" onclick="changeOrderPanelQty(${i},1)">＋</button>
           </div>
         </div>`;
       const indexed = _orderPanelDraft.map((m, i) => ({ m, i }));
       const regular = indexed.filter(x => !x.m.forName);
       const special = indexed.filter(x => x.m.forName);
       document.getElementById('order-panel-menu').innerHTML =
-        regular.map(x => row(x.m, x.i)).join('') +
-        (special.length ? `<div class="bstep-lbl" style="margin-top:.6rem"><span class="bstep-num">2</span>隱藏菜單（心像殘響）</div>` + special.map(x => row(x.m, x.i)).join('') : '');
-      const subtotal = _orderPanelDraft.reduce((s, m) => s + m.price * m.qty, 0);
-      document.getElementById('order-panel-subtotal').textContent = subtotal.toLocaleString() + ' Gil';
+        `<div class="info-section-title">一般餐點</div>` + regular.map(x => row(x.m, x.i)).join('') +
+        `<div class="info-section-title" style="margin-top:.5rem">隱藏菜單（心像殘響）</div>` + special.map(x => row(x.m, x.i)).join('');
+      const menuSubtotal = _orderPanelDraft.reduce((s, m) => s + m.price * m.qty, 0);
+      const svcSubtotal = _orderPanelSvc.services.reduce((s, id) => s + svcPrice(id), 0)
+        + _orderPanelSvc.photoExtras.length * svcPrice('photo_extra')
+        + _orderPanelSvc.photoExtraSigs.filter(Boolean).length * 20000;
+      document.getElementById('order-panel-svc-subtotal').textContent = svcSubtotal.toLocaleString() + ' Gil';
+      document.getElementById('order-panel-subtotal').textContent = (menuSubtotal + svcSubtotal).toLocaleString() + ' Gil';
     }
     function confirmOrderPanel() {
       const v = visits.find(x => x.id === _orderPanelVisitId);
@@ -3103,10 +3313,17 @@
         name: m.name, price: m.price, qty: m.qty, served: false,
         ...(m.forName ? { special: true, forName: m.forName, forTag: m.forTag || '' } : {}),
       }));
-      if (!newItems.length) { closeOrderPanel(); return; }
       v.orders = [...(v.orders || []), ...newItems];
+      const keptServices = (v.services || []).filter(sid => sid !== 'photo' && sid !== 'photo_sig' && sid !== 'photo_extra');
+      const addedPhotoExtra = _orderPanelSvc.photoExtras.map(() => 'photo_extra');
+      v.services = [...keptServices, ..._orderPanelSvc.services, ...addedPhotoExtra];
+      v.photoExtras = _orderPanelSvc.photoExtras.filter(n => n);
+      v.photoExtraSigs = _orderPanelSvc.photoExtraSigs.map((sig, i) => sig && !!_orderPanelSvc.photoExtras[i]);
+      const svcTotal = v.services.reduce((t, sid) => t + (sid === 'nomen30' ? nomenPrice(v.apostleName) : svcPrice(sid)), 0);
+      const extraSigTotal = v.photoExtraSigs.filter(Boolean).length * 20000;
+      v.servicesTotal = svcTotal + extraSigTotal;
       v.ordersTotal = v.orders.reduce((t, o) => t + o.price * (o.qty || 0), 0);
-      v.total = (v.servicesTotal || 0) + v.ordersTotal;
+      v.total = v.servicesTotal + v.ordersTotal;
       save('pos_visits', visits);
       closeOrderPanel();
       if (currentNav === 'customer' && !activeId) showBoardPage();
@@ -3128,15 +3345,20 @@
           btn.className = 'pos-nav-btn' + (isAdmin ? ' admin-only' : '') + (t===tab?' on':'');
         }
       });
+      const fab = document.getElementById('fab-btn');
+      if (fab) fab.style.display = tab === 'customer' ? 'flex' : 'none';
       if (tab === 'customer') {
         activeId = null;
         renderSidebar();
         showBoardPage();
-      } else if (tab === 'roster')     showRosterPage();
-      else if (tab === 'stats')        showStatsPage();
-      else if (tab === 'activity')     showActivityPage();
-      else if (tab === 'settlement')   { showSettlementPage(); initSettlementPilgrims(); initSettlementHours(); }
-      else if (tab === 'staff')        showStaffPage();
+      } else {
+        document.getElementById('pos-main')?.classList.remove('pos-main-wide');
+        if (tab === 'roster')          showRosterPage();
+        else if (tab === 'stats')      showStatsPage();
+        else if (tab === 'activity')   showActivityPage();
+        else if (tab === 'settlement') { showSettlementPage(); initSettlementPilgrims(); initSettlementHours(); }
+        else if (tab === 'staff')      showStaffPage();
+      }
     }
 
     // ────────────────────────────────────────────────────────────
@@ -3467,7 +3689,6 @@
                     <div style="display:flex;gap:.35rem;margin-top:4px;flex-wrap:wrap">
                       ${v.date === _today && isNomenVisit && !visits.some(x=>x.customerId===v.customerId&&x.date===_today&&x.id!==v.id&&isNomenRecord(x)&&(x.time||'')>(v.time||'')) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="addOvertime('${v.id}')">加時</button>` : ''}
                       ${v.date === _today ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="openAddTipModal('${v.id}','${id}')">＋ 打賞</button>` : ''}
-                      ${isEditableVisit(v) ? `<button class="btn btn-outline btn-sm" style="font-size:11px;padding:.15rem .45rem" onclick="closeCustomer();openEditVisit('${v.id}','${id}')">編輯</button>` : ''}
                       ${v.date === _today ? `<button class="btn btn-sm" style="font-size:11px;padding:.15rem .45rem;color:var(--red);border:1px solid rgba(192,80,80,.35);background:rgba(192,80,80,.08)" onclick="deleteVisit('${v.id}','${id}')">刪除</button>` : ''}
                     </div>
                   </td>
@@ -4118,10 +4339,10 @@
     //  現場報到（單一輸入框：打字搜尋既有客戶，有符合的直接選；沒有符合的繼續當新客戶建立。
     //  一次可以加多人，同行一起到訪的可以一起報到並標成同一組，送出後留在營運台，不跳轉頁面。）
     // ────────────────────────────────────────────────────────────
-    let checkinList = [], checkinJoinGroup = null;
+    let checkinList = [], checkinJoinPick = null; // { kind:'group', gid } | { kind:'solo', visitId }
     function openCheckin() {
       checkinList = [];
-      checkinJoinGroup = null;
+      checkinJoinPick = null;
       document.body.insertAdjacentHTML('beforeend', `
         <div class="bpanel-overlay show" id="checkin-overlay" onclick="if(event.target===this) closeCheckin()">
           <div class="bpanel">
@@ -4138,7 +4359,7 @@
             </div>
             <div class="bsect-divider"></div>
             <div>
-              <div class="bstep-lbl"><span class="bstep-num">3</span>補入既有同行（晚到的朋友，選擇要加入哪一組）</div>
+              <div class="bstep-lbl"><span class="bstep-num">3</span>補入既有同行（晚到的朋友，可以選現有的團體，也可以直接選一位目前單獨到訪的客人）</div>
               <div id="checkin-join-chips" style="display:flex;flex-direction:column;gap:.4rem"></div>
             </div>
             <div class="bpanel-confirm">
@@ -4216,29 +4437,52 @@
     }
 
     function renderCheckinJoinChips() {
+      const today = getBusinessDate();
       const gids = boardTodayGroups();
+      const soloVisits = visits.filter(v => v.date === today && !v.groupId && !v.completedAt);
       const el = document.getElementById('checkin-join-chips');
       if (!el) return;
-      if (!gids.length) { el.innerHTML = `<div class="bcol-empty">目前現場沒有同行中的團體</div>`; return; }
-      const today = getBusinessDate();
-      el.innerHTML = gids.map((gid, idx) => {
+      if (!gids.length && !soloVisits.length) { el.innerHTML = `<div class="bcol-empty">目前現場沒有可以加入同行的客人</div>`; return; }
+      const groupRows = gids.map((gid, idx) => {
         const n = visits.filter(x => x.groupId === gid && x.date === today).length;
-        const on = checkinJoinGroup === gid;
+        const on = checkinJoinPick?.kind === 'group' && checkinJoinPick.gid === gid;
         const color = BOARD_GROUP_COLORS[idx % BOARD_GROUP_COLORS.length];
         return `<div class="pos-customer-item" style="display:flex;align-items:center;justify-content:space-between;border-color:${color}${on?`;background:${color}14`:''}" onclick="pickJoinGroup('${gid}')">
           <div><div class="pos-ci-name">同行 ${boardGroupLetter(idx)}</div><div class="pos-ci-discord">${n} 人同行中</div></div>
           <div class="pos-ci-pts" style="color:${color}">${on ? '已選擇' : ''}</div>
         </div>`;
       }).join('');
+      const soloRows = soloVisits.map(v => {
+        const on = checkinJoinPick?.kind === 'solo' && checkinJoinPick.visitId === v.id;
+        const name = esc(customers.find(c => c.id === v.customerId)?.name || '—');
+        const server = esc(customers.find(c => c.id === v.customerId)?.server || '—');
+        return `<div class="pos-customer-item" style="display:flex;align-items:center;justify-content:space-between${on?';background:rgba(156,122,53,.14);border-color:var(--gold)':''}" onclick="pickJoinSolo('${v.id}')">
+          <div><div class="pos-ci-name">${name}</div><div class="pos-ci-discord">@${server} ・ 單獨到訪</div></div>
+          <div class="pos-ci-pts" style="color:var(--gold)">${on ? '已選擇' : ''}</div>
+        </div>`;
+      }).join('');
+      el.innerHTML = groupRows + soloRows;
     }
     function pickJoinGroup(gid) {
-      checkinJoinGroup = checkinJoinGroup === gid ? null : gid;
+      checkinJoinPick = (checkinJoinPick?.kind === 'group' && checkinJoinPick.gid === gid) ? null : { kind: 'group', gid };
+      renderCheckinJoinChips();
+    }
+    function pickJoinSolo(visitId) {
+      checkinJoinPick = (checkinJoinPick?.kind === 'solo' && checkinJoinPick.visitId === visitId) ? null : { kind: 'solo', visitId };
       renderCheckinJoinChips();
     }
 
     function confirmCheckin() {
       if (!checkinList.length) return;
-      const gid = checkinJoinGroup || (checkinList.length > 1 ? ('g_' + Date.now()) : null);
+      let gid;
+      if (checkinJoinPick?.kind === 'group') {
+        gid = checkinJoinPick.gid;
+      } else if (checkinJoinPick?.kind === 'solo') {
+        const soloV = visits.find(x => x.id === checkinJoinPick.visitId);
+        if (soloV) { gid = soloV.groupId || ('g_' + Date.now()); soloV.groupId = gid; }
+      } else {
+        gid = checkinList.length > 1 ? ('g_' + Date.now()) : null;
+      }
       let customersChanged = false;
       const today = getBusinessDate();
       checkinList.forEach(e => {
