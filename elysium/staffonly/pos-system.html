@@ -4217,15 +4217,13 @@
             charged = true;
           }
         });
-        // 預約客人就算指名了顯名儀等服務，入場費還是要算一份（20000），
-        // 從該服務算進 aMap 的分潤金額裡扣掉對應金額，避免同一筆錢被算兩次；司祭留席（total=0）不收入場費
+        // 預約客人就算指名了顯名儀等服務，入場費還是要算一份（20000）；
+        // 入場費分潤跟指名費分潤各自獨立結算，不互相扣抵；司祭留席（total=0）不收入場費
         if (!charged && v.type === 'booked' && v.total > 0) {
           const entry = SERVICES.find(s => s.id === 'wreath_booked');
           totWreath += entry.price;
           wreathBookedCount++; wreathBookedTotal += entry.price;
           charged = true;
-          const name = v.apostleName || '（未指定）';
-          if (aMap[name]) aMap[name].nomen = Math.max(0, aMap[name].nomen - entry.price);
         }
         if (charged) wreathCharged.add(v.customerId);
       });
