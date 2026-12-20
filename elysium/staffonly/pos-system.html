@@ -1088,7 +1088,7 @@
     // 隱藏菜單（心像殘響）— 每位使徒、引路人、司祭與監禮者的個人特餐
     // 售出一份，該店員可抽 SPECIAL_COMMISSION，無論當日有無排班
     const SPECIAL_PRICE      = 100000;
-    const SPECIAL_COMMISSION = 5000;
+    const SPECIAL_COMMISSION = 50000;
     function getSpecialMenu() {
       return photoStaff().map((p, i) => ({
         id: 'SP' + i, name: p.specialDish?.name || '心像殘響', price: SPECIAL_PRICE,
