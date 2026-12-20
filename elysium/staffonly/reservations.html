@@ -813,7 +813,9 @@ async function syncVisit(id) {
     apostleType: r.designated ? 'specified' : 'unspecified',
     apostleName: isSeat ? '' : apostleName(r.apostle),
     apostleTag: isSeat ? '' : (apostles[r.apostle]?.tag || ''),
-    services: isSeat ? [] : [...(r.services||[])],
+    // 座席預約在 registry.html 是用 seatCount × 20000 算錢（calcTotal 的 'seat' 分支），本身沒有 services 可選；
+    // 這裡要補上對應人數的 wreath_booked，pos-system.html 結算頁的入場費分潤才抓得到這筆錢
+    services: isSeat ? Array(r.seatCount || 1).fill('wreath_booked') : [...(r.services||[])],
     orders: [],
     servicesTotal: r.total || 0,
     ordersTotal: 0,
