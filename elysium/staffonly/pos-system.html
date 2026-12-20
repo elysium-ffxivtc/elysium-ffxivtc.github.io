@@ -191,10 +191,13 @@
 
     /* 舉行授名儀：主持使徒選擇 chips（跟草稿一致） */
     .apostle-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .apostle-status-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .5rem; }
+    .apostle-status-chips .chip { width: 100%; justify-content: center; }
     .chip { font-size: 13px; padding: .45rem .85rem; border-radius: 999px; border: 1.5px solid var(--border); background: var(--card); cursor: url('../image/arr-cursors/arr-small-link.cur'), pointer; display: flex; align-items: center; gap: .4rem; }
     .chip:hover { border-color: var(--gold); }
     .chip.on { border-color: var(--gold); background: var(--gold-dim); color: var(--gold); }
     .chip.blocked { border-color: var(--red); background: rgba(192,80,80,.08); color: var(--red); }
+    .chip.done { border-color: var(--border); background: rgba(0,0,0,.04); color: var(--dim); }
     .chip:disabled { opacity: .55; cursor: default; }
     .chip:disabled:hover { border-color: var(--border); }
     .chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
@@ -1457,8 +1460,9 @@
     const SHIFT_ORDER = ['2200','2300','0000']; // 營業日順序：22:00→23:00→00:00（字串排序會把 0000 排到最前面，不能直接 sort()）
     function toggleManualBlock(uid, fineSlot) {
       const today = getBusinessDate();
-      const isBlocked = !!manualBlocksToday[fineSlot]?.[uid];
-      db.ref('manualBlocks/' + today + '/' + fineSlot + '/' + uid).set(isBlocked ? null : true);
+      const cur = manualBlocksToday[fineSlot]?.[uid];
+      const next = cur === 'busy' ? 'done' : cur === 'done' ? null : 'busy'; // 空班 → 接待中 → 已結束 → 空班
+      db.ref('manualBlocks/' + today + '/' + fineSlot + '/' + uid).set(next);
     }
     function renderApostleStatus() {
       const shiftKeys = Object.keys(publicShiftsToday).sort((a, b) => SHIFT_ORDER.indexOf(a) - SHIFT_ORDER.indexOf(b));
@@ -1472,15 +1476,16 @@
             const a = APOSTLES.find(x => x.uid === uid);
             const name = a ? a.name : uid;
             const booked = !!bookedSlotsToday[fineSlot]?.[uid];
-            const blocked = !!manualBlocksToday[fineSlot]?.[uid];
-            const label = booked ? '已預約' : blocked ? '忙碌中' : '空班';
-            return `<button class="chip${blocked?' blocked':''}" ${booked ? 'disabled' : `onclick="toggleManualBlock('${uid}','${fineSlot}')"`}>
+            const state  = manualBlocksToday[fineSlot]?.[uid]; // undefined | 'busy' | 'done'
+            const label = booked ? '已預約' : state === 'busy' ? '接待中' : state === 'done' ? '已結束' : '空班';
+            const cls   = state === 'busy' ? ' blocked' : state === 'done' ? ' done' : '';
+            return `<button class="chip${cls}" ${booked ? 'disabled' : `onclick="toggleManualBlock('${uid}','${fineSlot}')"`}>
               <span class="chip-dot"></span>${esc(name)}<span style="color:var(--dim);font-size:11px">・${label}</span>
             </button>`;
           }).join('');
           return `<div style="margin-bottom:.6rem">
             <div class="member-sub" style="margin-bottom:.3rem">${fineSlot.slice(0,2)}:${fineSlot.slice(2)}</div>
-            <div class="apostle-chips">${chips}</div>
+            <div class="apostle-status-chips">${chips}</div>
           </div>`;
         });
       }).join('');
